@@ -1,0 +1,52 @@
+### === Scala / sbt (ldbc_snb_datagen_spark) === ###
+target/
+project/target/
+project/project/
+.bloop/
+.metals/
+.bsp/
+*.class
+
+### === Java / Maven (ldbc_snb_interactive_v2_driver, cypher/pom.xml) === ###
+target/
+*.jar
+!**/lib/*.jar
+
+### === Python (Datagen tools, paramgen) === ###
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+### === Generated datasets & parameters (never commit — regenerate instead) === ###
+out/
+out-sf*/
+parameters/
+parameters-sf*/
+update-streams-sf*/
+*.parquet
+*.dump
+
+### === Neo4j runtime data (cypher/scripts/vars.sh -> scratch/) === ###
+cypher/scratch/
+scratch/
+data/
+logs/
+plugins/
+
+### === Benchmark run output === ###
+validation_params.json
+results.json
+results/
+*.log
+
+### === IDE / editor === ###
+.idea/
+*.iml
+.vscode/
+*.swp
+
+### === OS cruft === ###
+.DS_Store
+Thumbs.db

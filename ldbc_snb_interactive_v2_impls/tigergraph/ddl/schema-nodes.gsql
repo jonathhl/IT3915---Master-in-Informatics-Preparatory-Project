@@ -1,0 +1,26 @@
+// uniqueness is declared inline as PRIMARY_ID, not as a separate constraint statement
+// static nodes
+CREATE VERTEX Country       (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX City          (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX Tag           (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX TagClass      (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX Organisation  (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX University    (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX Company       (PRIMARY_ID id UINT, name STRING, url STRING);
+// dynamic nodes
+CREATE VERTEX Message       (PRIMARY_ID id UINT, messageType STRING, creationDate DATETIME,
+                                locationIP STRING, browserUsed STRING, content STRING,
+                                length INT, imageFile STRING);   // imageFile unused when messageType = "Comment"
+CREATE VERTEX Forum         (PRIMARY_ID id UINT, title STRING, creationDate DATETIME);
+CREATE VERTEX Person        (PRIMARY_ID id UINT, firstName STRING, lastName STRING,
+                                creationDate DATETIME, gender STRING, birthday DATETIME,
+                                locationIP STRING, browserUsed STRING);
+// name / firstname
+CREATE INDEX idx_country_name ON VERTEX Country(name);
+CREATE INDEX idx_person_firstName ON VERTEX Person(firstName);
+CREATE INDEX idx_tag_name ON VERTEX Tag(name);
+CREATE INDEX idx_tagclass_name ON VERTEX TagClass(name);
+// creationDate
+CREATE INDEX idx_message_creationDate ON VERTEX Message(creationDate);
+CREATE INDEX idx_forum_creationDate ON VERTEX Forum(creationDate);
+CREATE INDEX idx_person_creationDate ON VERTEX Person(creationDate);

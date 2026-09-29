@@ -84,6 +84,7 @@
                 <module>mssql</module>
                 <module>postgres</module>
                 <module>umbra</module>
+                <module>tigergraph</module>
           </modules>
         </profile>
         <profile>
@@ -108,6 +109,12 @@
             <id>umbra</id>
             <modules>
                 <module>umbra</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>tigergraph</id>
+            <modules>
+                <module>tigergraph</module>
             </modules>
         </profile>
     </profiles>

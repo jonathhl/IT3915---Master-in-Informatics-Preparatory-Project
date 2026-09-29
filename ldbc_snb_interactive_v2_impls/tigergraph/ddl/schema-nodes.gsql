@@ -1,5 +1,4 @@
 // uniqueness is declared inline as PRIMARY_ID, not as a separate constraint statement
-// static nodes
 CREATE VERTEX Country    (PRIMARY_ID id UINT, name STRING, url STRING);
 CREATE VERTEX City       (PRIMARY_ID id UINT, name STRING, url STRING);
 CREATE VERTEX Tag        (PRIMARY_ID id UINT, name STRING, url STRING);

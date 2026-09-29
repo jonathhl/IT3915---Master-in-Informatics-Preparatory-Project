@@ -1,0 +1,36 @@
+// Q5. New groups
+//
+// :params { personId: 6597069766734, minDate: 1288612800000 }
+//
+CREATE QUERY interactive_complex_5(VERTEX<Person> personId, DATETIME minDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    ListAccum<VERTEX<Person>> @members;
+    SumAccum<INT> @postCount;
+
+    Start = {personId};
+
+    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
+
+    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f != personId;
+
+    ForumMembers =
+        SELECT (Hop1 UNION Hop2):p -(<HAS_MEMBER_REVERSE:e)- Forum:f
+        WHERE e.creationDate > minDate
+        ACCUM forum.@members += p;
+
+    ForumPosts =
+        SELECT forum
+        FROM ForumMembers:forum -(CONTAINER_OF:e)- Message:post -(HAS_CREATOR:e2)- Person:creator
+        WHERE post.messageType == "Post" AND creator IN forum.@members
+        ACCUM forum.@postCount += 1;
+    
+    Result =
+        SELECT forum FROM ForumMembers:forum
+        ORDER BY forum.@postCount DESC, getvid(forum) ASC
+        LIMIT 20;
+
+    PRINT Result[
+        Result.name         AS forumName,
+        Result.@postCount   AS postCount
+    ];
+}

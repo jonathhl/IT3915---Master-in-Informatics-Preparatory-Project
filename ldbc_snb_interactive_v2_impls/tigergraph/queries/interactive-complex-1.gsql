@@ -2,7 +2,7 @@
 //
 // EXAMPLE -- :params { personId: 4398046511333, firstName: "Jose" }
 //
-CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FOR GRAPH LEGG_INN_GRAFNAVN_HER SYNTAX V2 {
+CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
     TYPEDEF TUPLE<STRING uniName, INT classYear, STRING uniCityName> Study_Tuple;
     TYPEDEF TUPLE<STRING compName, INT workFrom, STRING countryName> Work_Tuple;
 

@@ -7,7 +7,7 @@
 //   startDate: 1275393600000,
 //   endDate: 1277812800000
 // }
-CREATE QUERY interactive_complex_3(VERTEX<Person> personId, STRING countryXName, STRING countryYName, DATETIME startDate, DATETIME endDate) FOR GRAPH LEGG_TIL_GRAPH_HER SYNTAX V2 {
+CREATE QUERY interactive_complex_3(VERTEX<Person> personId, STRING countryXName, STRING countryYName, DATETIME startDate, DATETIME endDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
     OrAccum<BOOL> @isExcludedCity;
     SumAccum<INT> @xCount;

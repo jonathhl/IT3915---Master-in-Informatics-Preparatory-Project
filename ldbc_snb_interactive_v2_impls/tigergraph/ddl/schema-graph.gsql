@@ -1,0 +1,6 @@
+CREATE GRAPH ldbc_snb_tigergraph (
+    Person, City, Country, University, Company, Message,
+    KNOWS, HAS_CREATOR, IS_PART_OF, STUDY_AT, WORK_AT,
+    PERSON_IS_LOCATED_IN, MESSAGE_IS_LOCATED_IN,
+    UNIVERSITY_IS_LOCATED_IN, COMPANY_IS_LOCATED_IN
+);

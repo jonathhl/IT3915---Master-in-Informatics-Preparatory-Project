@@ -11,9 +11,10 @@ CREATE QUERY interactive_complex_4(VERTEX<Person> personId, DATETIME startDate, 
     Friends = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
 
     Tags =
-        SELECT f FROM Friends:s -(<HAS_CREATOR_REVERSE:e)- Message:p -(HAS_TAG>:e2)- Tag:t
+        SELECT t FROM Friends:s -(<HAS_CREATOR_REVERSE:e)- Message:p -(HAS_TAG>:e2)- Tag:t
         WHERE p.messageType == "Post"
-        ACCUM f.@postCount += (p.creationDate >= startDate AND p.creationDate < endDate) ? 1 : 0, t.invalidCount += (p.createdDate < startDate) ? 1 : 0;
+        ACCUM t.@postCount += (p.creationDate >= startDate AND p.creationDate < endDate) ? 1 : 0,
+              t.invalidCount += (p.createdDate < startDate) ? 1 : 0;
 
     Result =
         SELECT t FROM Tags:t

@@ -14,7 +14,7 @@ CREATE QUERY interactive_complex_5(VERTEX<Person> personId, DATETIME minDate) FO
     Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f != personId;
 
     ForumMembers =
-        SELECT (Hop1 UNION Hop2):p -(<HAS_MEMBER_REVERSE:e)- Forum:f
+        SELECT forum FROM (Hop1 UNION Hop2):p -(<HAS_MEMBER_REVERSE:e)- Forum:forum
         WHERE e.creationDate > minDate
         ACCUM forum.@members += p;
 

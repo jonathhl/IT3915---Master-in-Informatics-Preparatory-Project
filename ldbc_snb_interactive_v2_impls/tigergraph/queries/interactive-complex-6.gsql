@@ -12,10 +12,10 @@ CREATE QUERY interactive_complex_5(VERTEX<Person> personId, STRING tagName) FOR 
 
     Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f != personId;
 
-    knownTag =  SELECT t FROM Tag:s WHERE t.name == tagName;
+    knownTag = SELECT t FROM Tag:s WHERE t.name == tagName;
 
     TaggedPosts =
-        SELECT (Hop1 UNION Hop2):p -(<HAS_CREATOR_REVERSE:e)- Message:m -(HAS_TAG>:e2)- knownTag:kt
+        SELECT m FROM (Hop1 UNION Hop2):p -(<HAS_CREATOR_REVERSE:e)- Message:m -(HAS_TAG>:e2)- knownTag:kt
         WHERE m.messageType == "Post" AND 
 
     CoOccurring =

@@ -1,0 +1,42 @@
+// Q14. Trusted connection paths
+//
+// :params { person1Id: 14, person2Id: 27 }
+//
+// As the implementation of this query in Cypher uses the Neo4j Graph Data Science library,
+// this query uses the equivalent GSQL library "GSQL Graph Data Science Library"
+//
+// NOTE: This query must be tested. For now, it is completely AI-generated as an equivalent to
+// interactive-complex-14. This query most likely will need adjusting after tests have been run on actual data
+ALTER EDGE KNOWS ADD ATTRIBUTE (weight INT DEFAULT 1);
+
+CREATE QUERY update_knows_weights() FOR GRAPH ldbc_snb SYNTAX V2 {
+
+  MapAccum<VERTEX<Person>, INT> @interactionCount;
+
+  TYPEDEF TUPLE<VERTEX<Person> a, VERTEX<Person> b, INT n> Interaction_Tuple;
+  ListAccum<Interaction_Tuple> @@weights;
+
+  _ = SELECT pB
+      FROM Person:pA -(HAS_CREATOR_REVERSE>:e)- Message:m1 -(REPLY_OF>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:pB
+      WHERE pA != pB
+      ACCUM pA.@interactionCount += (pB -> 1);
+
+  _ = SELECT pB
+      FROM Person:pA -(HAS_CREATOR_REVERSE>:e)- Message:m1 -(REPLY_OF_REVERSE>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:pB
+      WHERE pA != pB
+      ACCUM pA.@interactionCount += (pB -> 1);
+
+  _ = SELECT pB
+      FROM Person:pA -(KNOWS:e)- Person:pB
+      ACCUM @@weights += Interaction_Tuple(pA, pB, pA.@interactionCount.get(pB));
+
+  FOREACH t IN @@weights DO
+      INT rounded = round(40.0 - sqrt(t.n));
+      INT w = (rounded > 1) ? rounded : 1;
+      INSERT INTO EDGE KNOWS VALUES (t.a, t.b, w);
+  END;
+}
+
+INSTALL QUERY tg_shortest_ss_pos_wt;
+
+RUN QUERY tg_shortest_ss_pos_wt(v_start = person1Id, wt_attr = "weight", max_hops = 100, top_k = 1, display_edges = TRUE)

@@ -2,7 +2,7 @@
 //
 // :params { personId: 4398046511268, maxDate: 1289908800000 }
 //
-CREATE QUERY interactive_complex_9(VERTEX<Person> personId, DATETIME maxDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_complex_9(VERTEX<Person> personId, INT maxDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
     ListAccum<VERTEX<Person>> @author;
     MaxAccum<STRING>          @postOrCommentContent;

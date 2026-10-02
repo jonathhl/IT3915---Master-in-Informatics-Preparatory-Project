@@ -3,7 +3,7 @@ CREATE QUERY interactive_update_6(
     VERTEX<Country> countryId,
     VERTEX<Forum> forumId,
     INT postId,
-    DATETIME creationDate,
+    INT creationDate,
     STRING locationIP,
     STRING browserUsed,
     STRING language,

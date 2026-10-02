@@ -4,10 +4,10 @@
 //
 CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    TYPEDEF TUPLE<DATETIME likeTime, INT msgId, VERTEX<Message> msg> Like_Tuple;
+    TYPEDEF TUPLE<INT likeTime, INT msgId, VERTEX<Message> msg> Like_Tuple;
 
     HeapAccum<Like_Tuple>(1, likeTime DESC, msgId ASC) @latestLike;
-    MaxAccum<DATETIME> @likeTime;
+    MaxAccum<INT> @likeTime;
     MaxAccum<INT> @msgId;
     ListAccum<VERTEX<Message>> @msgRef;
     OrAccum<BOOL> @knowsPerson;

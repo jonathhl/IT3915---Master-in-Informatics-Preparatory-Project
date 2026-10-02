@@ -1,0 +1,65 @@
+// Q10. Friend recommendation
+//
+// :params { personId: 4398046511333, month: 5 }
+//
+CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT month) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    OrAccum<BOOL>    @isPersonInterest;
+    SumAccum<INT>    @postCount;
+    SumAccum<INT>    @commonPostCount;
+    MaxAccum<STRING> @cityName;
+
+    Start = {personId};
+
+    Hop1 =
+        SELECT f
+        FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId;
+
+    Hop2full =
+        SELECT f
+        FROM Hop1:s -(KNOWS:e)- Person:f;
+    
+    Candidates =
+        Hop2Full MINUS Hop1 MINUS Start;
+
+    BirthdayMatch =
+        SELECT f FROM Candidates:f
+        WHERE (month(f.birthday) == month AND day(f.birthday) >= 21)
+        OR    (month(f.birthday) == (month % 12) + 1 AND day(f.birthday) < 22);
+
+    _ =
+        SELECT t FROM Start:p -(PERSON_HAS_INTEREST_IN>:e)- Tag:t
+        ACCUM t.@isPersonInterest += true;
+
+    Posts =
+        SELECT post FROM BirthdayMatch:f -(<HAS_CREATOR_REVERSE:e)- Message:post
+        WHERE post.messageType == "Post"
+        ACCUM f.@postCount += 1;
+
+    CommonPosts =
+        SELECT post FROM Posts:post -(HAS_TAG>:e)- Tag:t
+        WHERE t.@isPersonInterest == true;
+
+    _ =
+        SELECT f FROM CommonPosts:post -(HAS_CREATOR>:e)- Person:f
+        ACCUM f.@commonPostCount += 1;
+
+    _ =
+        SELECT f FROM BirthdayMatch:f -(PERSON_IS_LOCATED_IN>:e)- City:city
+        ACCUM f.@cityName += city.name;
+
+    Result =
+        SELECT f FROM BirthdayMatch:f
+        ORDER BY (2 * f.@commonPostCount - f.@postCount) DESC, getvid(f) ASC
+        LIMIT 10;
+
+    PRINT Result[
+        Result.id                                                               AS personId,
+        Result.firstName                                                        AS personFirstName,
+        Result.lastName                                                         AS PersonLastName,
+        (2* Result.postCount - Result.@commonPostCount)                         AS commonInterestScore,
+        Result.gender                                                           AS personGender,
+        Result.city.name                                                        AS personCityName
+    ];
+}

@@ -1,0 +1,38 @@
+// Q9. Recent messages by friends or friends of friends
+//
+// :params { personId: 4398046511268, maxDate: 1289908800000 }
+//
+CREATE QUERY interactive_complex_9(VERTEX<Person> personId, DATETIME maxDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    ListAccum<VERTEX<Person>> @author;
+    MaxAccum<STRING>          @postOrCommentContent;
+    
+    Start = {personId};
+
+    Hop1 =
+        SELECT f
+        FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId;
+
+    Hop2 =
+        SELECT f
+        FROM Hop1:s -(KNOWS:e)- Person:f
+        WHERE f != personId;
+
+    Result =
+        SELECT msg FROM (Hop1 UNION Hop2):f -(HAS_CREATOR_REVERSE:e)- Message:msg
+        WHERE msg.creationDate < maxDate
+        ACCUM msg.@author += f,
+            msg.@postOrCommentContent += (msg.content != "" ? msg.content : msg.imageFile)
+        ORDER BY msg.creationDate DESC, getvid(msg) ASC
+        LIMIT 20; 
+
+    PRINT Result[
+        Result.@author.get(0).id               AS personId,
+        Result.@author.get(0).firstName        AS personFirstName,
+        Result.@author.get(0).lastName         AS personLastName,
+        Result.id                              AS commentOrPostId,
+        Result.@postOrCommentContent           AS commentOrPostContent,
+        Result.creationDate                    AS commentOrPostCreationDate
+    ];
+}

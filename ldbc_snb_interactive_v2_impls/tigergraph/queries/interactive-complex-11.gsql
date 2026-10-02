@@ -1,0 +1,31 @@
+// Q11. Job referral
+//
+// :params {
+//   personId: 10995116277918,
+//   countryName: "Hungary",
+//   workFromYear: 2011
+// }
+//
+CREATE QUERY interactive_complex_11(VERTEX<Person>, personId, STRING countryName, INT workFromYear) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    TYPEDEF TUPLE<INT personId, STRING personFirstName, STRING personLastName, STRING organizationName, INT organizationWorkFromYear> JobRef_Tuple;
+
+    HeapAccum<JobRef_Tuple>(10, organizationWorkFromYear ASC, personId ASC, organizationName DESC) @@topReferrals;
+
+    Start = {personId};
+
+    Hop1 =
+        SELECT f FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId;
+
+    Hop2 =
+        SELECT f FROM Hop1:s -(KNOWS:e)- Person:f
+        WHERE f != personId;
+
+    _ =
+        SELECT co FROM (Hop1 UNION Hop2):f -(PERSON_WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:country
+        WHERE country.name == countryName AND e.workFrom < workFromYear
+        ACCUM @@topReferrals += JobRef_Tuple(f.id, f.firstName, f.lastName, co.name, e.workFrom);
+
+    PRINT @@topReferrals;
+}

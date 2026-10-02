@@ -1,0 +1,57 @@
+// Q12. Expert search
+//
+// :params { personId: 10995116278009, tagClassName: "Monarch" }
+//
+CREATE QUERY interactive_complex_12(VERTEX<Person>, personId, STRING tagClassName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    SetAccum<STRING> @tags;
+    SetAccum<VERTEX<Message>> @comments;
+    OrAccum<BOOL> @visited;
+
+    Frontier =
+        SELECT c FROM TagClass:c
+        WHERE c.name == tagClassName
+        ACCUM c.@visited += true;
+
+    WHILE Frontier.size() > 0 DO
+        Frontier =
+            SELECT c FROM Frontier:p -(<TAGCLASS_OF_TAGCLASS_REVERSE:e)- TagClass:c
+            WHERE c.@visited == false
+            ACCUM c.@visited += true;
+    END;
+
+    DescendantClasses =
+        SELECT c FROM TagClass:c
+        WHERE c.@visited == true;
+
+    TagsByClass = SELECT t FROM DescendantClasses:c -(TAG_CLASS_OF_REVERSE>:e)- Tag:t;
+    TagsByName = SELECT t FROM Tag:t WHERE t.name == tagClassName;
+    MatchingTags = TagsByClass UNION TagsByName;
+
+    Start = {personId}
+
+    Friends =
+        SELECT f
+        FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId;
+    
+    _ =
+        SELECT f FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:comment -(REPLY_OF>:e2)- Message:post
+        WHERE comment.messageType == "Comment" AND post.messageType == "Post"
+        ACCUM f.@tagNames += tag.name, f.@comments += comment;
+
+    Result =
+        SELECT f FROM Friends:f
+        WHERE f.@comments.size() > 0
+        ORDER BY f.@comments.size() DESC, getvid(f) ASC
+        LIMIT 20;
+    
+    
+    PRINT Result[
+        Result.id                       AS personId,
+        Result.firstName                AS personFirstName,
+        Result.lastName                 AS personLastName,
+        Result.@tagNames                AS tagNames,
+        Result.@comments.size()         AS replyCount
+    ];
+}

@@ -1,0 +1,57 @@
+// IS2. Recent messages of a person
+//
+// :params { personId: 10995116277795 }
+//
+CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb SYNTAX V2 {
+
+  ListAccum<VERTEX<Message>> @origin;
+  MaxAccum<INT>              @rootPostId;
+  MaxAccum<INT>              @rootAuthorId;
+  MaxAccum<STRING>           @rootAuthorFirstName;
+  MaxAccum<STRING>           @rootAuthorLastName;
+  MaxAccum<STRING>           @content;
+
+  Start = {personId};
+
+  RecentMessages =
+    SELECT m
+    FROM Start:p -(HAS_CREATOR_REVERSE>:e)- Message:m
+    ORDER BY m.creationDate DESC, m.id ASC
+    LIMIT 10
+    ACCUM
+        m.@origin  += m,
+        m.@content += (m.content != "" ? m.content : m.imageFile);
+
+  Walking = RecentMessages;
+  WHILE Walking.size() > 0 DO
+      _ =
+        SELECT curr
+        FROM Walking:curr -(HAS_CREATOR>:e)- Person:author
+        WHERE curr.messageType == "Post"
+        ACCUM
+            FOREACH o IN curr.@origin DO
+                o.@rootPostId          += curr.id,
+                o.@rootAuthorId        += author.id,
+                o.@rootAuthorFirstName += author.firstName,
+                o.@rootAuthorLastName  += author.lastName
+            END;
+
+      Walking =
+        SELECT next
+        FROM Walking:curr -(REPLY_OF>:e)- Message:next
+        WHERE curr.messageType != "Post"
+        ACCUM next.@origin += curr.@origin;
+  END;
+
+  Result = SELECT m FROM RecentMessages:m ORDER BY m.creationDate DESC, m.id ASC;
+
+  PRINT Result[
+      Result.id                   AS messageId,
+      Result.@content             AS messageContent,
+      Result.creationDate         AS messageCreationDate,
+      Result.@rootPostId          AS postId,
+      Result.@rootAuthorId        AS personId,
+      Result.@rootAuthorFirstName AS personFirstName,
+      Result.@rootAuthorLastName  AS personLastName
+  ];
+}

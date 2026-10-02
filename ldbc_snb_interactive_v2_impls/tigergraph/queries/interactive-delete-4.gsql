@@ -1,0 +1,25 @@
+CREATE QUERY interactive_delete_4(VERTEX<Forum> forumId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    OrAccum<BOOL> @inClosure;
+
+    Fora = {forumId};
+
+    Posts =
+        SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Message:m
+        WHERE m.messageType == "Post"
+        ACCUM m.@inClosure += true;;
+
+    WHILE Posts.size() > 0 DO
+        Posts =
+            SELECT m FROM Posts:parent -(<REPLY_OF_REVERSE:e)- Message:m
+            WHERE m.@inClosure == false
+            ACCUM m.@inClosure += true;
+    END;
+
+    Messages =
+        SELECT m FROM Message:m WHERE m.@inClosure == true;
+
+    // DEL 4: Remove forum and its content
+    DELETE f FROM Fora:f;
+    DELETE m FROM Messages:m;
+}

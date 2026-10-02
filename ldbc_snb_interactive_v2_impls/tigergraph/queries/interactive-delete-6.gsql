@@ -1,0 +1,22 @@
+CREATE QUERY interactive_delete_6(VERTEX<Message> postId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    OrAccum<BOOL> @inClosure;
+
+    Post = {postId};
+
+    _ =
+        SELECT p FROM Post:p ACCUM m.@inClosure += true;
+
+    WHILE Post.size() > 0 DO
+        Post =
+            SELECT m FROM Post:parent -(<REPLY_OF_REVERSE:e)- Message:m
+            WHERE m.@inClosure == false
+            ACCUM m.@inClosure += true;
+    END;
+
+    Messages =
+        SELECT m FROM Message:m WHERE m.@inClosure == true;
+
+    // DEL 6: Remove post thread
+    DELETE m FROM Messages:m
+}

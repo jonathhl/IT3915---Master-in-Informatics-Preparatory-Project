@@ -1,0 +1,27 @@
+// IS1. Profile of a person
+//
+// :params { personId: 10995116277794 }
+//
+CREATE QUERY interactive_short_1(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    MaxAccum<INT> @cityId;
+
+    Start = {personId};
+
+    _ =
+        SELECT city FROM Start:p -(PERSON_IS_LOCATED_IN>:e)- City:city
+        ACCUM n.@cityId += city.id;
+
+    Result = SELECT p FROM Start:p;
+
+    PRINT Result[
+        Result.firstName            AS firstName,
+        Result.lastName             AS lastName,
+        Result.birthday             AS birthday,
+        Result.locationIP           AS locationIP,
+        Result.browserUsed          AS browserUsed,
+        Result.@cityId              AS cityId,
+        Result.gender               AS gender,
+        Result.creationDate         AS creationDate
+    ];
+}

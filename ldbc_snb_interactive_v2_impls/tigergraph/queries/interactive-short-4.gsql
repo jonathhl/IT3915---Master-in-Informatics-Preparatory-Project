@@ -1,0 +1,15 @@
+// IS4. Content of a message
+//
+// :params { messageId: 206158431836 }
+//
+CREATE QUERY interactive_short_4(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    MessageData = {messageId};
+
+    Result = SELECT m FROM MessageData:m;
+
+    PRINT Result[
+        Result.creationDate                        AS messageCreationDate,
+        COALESCE(Result.content, Result.imageFile) AS messageContent
+    ];
+}

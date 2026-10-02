@@ -1,0 +1,8 @@
+CREATE QUERY interactive_delete_8(VERTEX<Person> person1Id, VERTEX<Person> person2Id) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    person1 = {person1Id};
+    person2 = {person2Id};
+
+    // DEL 8: Remove friendship
+    DELETE e FROM person1:p1 -(KNOWS:e)- person2:p2;
+}

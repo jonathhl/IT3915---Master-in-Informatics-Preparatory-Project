@@ -1,0 +1,69 @@
+// Q1. Transitive friends with certain name
+//
+// EXAMPLE -- :params { personId: 4398046511333, firstName: "Jose" }
+//
+CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+    TYPEDEF TUPLE<STRING uniName, INT classYear, STRING uniCityName> Study_Tuple;
+    TYPEDEF TUPLE<STRING compName, INT workFrom, STRING countryName> Work_Tuple;
+
+    MinAccum<INT>           @distance@ = 999999;
+    MaxAccum<STRING>        @cityName;
+    ListAccum<Study_Tuple>  @studyAt;
+    ListAccum<Work_Tuple>   @workAt;
+
+    Start = {personId};
+
+    Frontier1 =
+        SELECT f FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId
+        ACCUM f.@distance += 1;
+
+    Frontier2 =
+        SELECT f FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId
+        ACCUM f.@distance += 2;
+
+    Frontier3 =
+        SELECT f FROM Start:s -(KNOWS:e)- Person:f
+        WHERE f != personId
+        ACCUM f.@distance += 3;
+
+    Friends =
+        SELECT f FROM (Frontier1 UNION Frontier2 UNION Frontier3):f
+        WHERE f.firstName == firstName
+        ORDER BY f.@distance ASC, f.lastName ASC, getvid(f) ASC
+        LIMIT 20;
+
+    Friends =
+        SELECT f FROM Friends:f -(PERSON_IS_LOCATED_IN>:e)- City:c
+        ACCUM f.@cityName += c.name;
+
+    Friends =
+        SELECT f FROM Friends:f -(STUDY_AT>:e)- University:u -(UNIVERSITY_IS_LOCATED_IN>:e2)- City:uc
+        ACCUM f.@studyAt += Study_Tuple(u.name, e.classYear, uc.name);
+
+    Friends = 
+        SELECT f FROM Friends:f -(WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:ctry
+        ACCUM f.@workAt += Work_Tuple(co.name, e.workFrom, ctry.name);
+
+    Result =
+        SELECT f FROM Friends:f
+        ORDER BY f.@distance ASC, f.lastName ASC, getvid(f) ASC
+        LIMIT 20;
+
+    FROM Result[
+        Result.id             AS friendId,
+        Result.lastName       AS friendLastName,
+        Result.@distance      AS distanceFromPerson,
+        Result.birthday       AS friendBirthday,
+        Result.creationDate   AS friendCreationDate,
+        Result.gender         AS friendGender,
+        Result.browserUsed    AS friendBrowserUsed,
+        Result.locationIP     AS friendLocationIp,
+        Result.email          AS friendEmails,
+        Result.speaks         AS friendLanguages,
+        Result.@cityName      AS friendCityName,
+        Result.@studyAt       AS friendUniversities,
+        Result.@workAt        AS friendCompanies
+    ];
+}

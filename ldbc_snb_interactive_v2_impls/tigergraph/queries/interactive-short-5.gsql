@@ -1,0 +1,17 @@
+// IS5. Creator of a message
+//
+// :params { messageId: 206158431836 }
+//
+CREATE QUERY interactive_short_5(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    MessageData = {messageId};
+
+    Result =
+        SELECT p FROM MessageData:m -(HAS_CREATOR>:e)- Person:p
+
+    PRINT Result[
+        Result.id           AS personId,
+        Result.firstName    AS firstName,
+        Result.lastName     AS lastName
+    ];
+}

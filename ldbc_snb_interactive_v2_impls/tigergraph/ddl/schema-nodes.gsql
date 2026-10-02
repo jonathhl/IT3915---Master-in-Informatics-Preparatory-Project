@@ -1,0 +1,18 @@
+// uniqueness is declared inline as PRIMARY_ID, not as a separate constraint statement
+CREATE VERTEX Country    (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX City       (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX Tag        (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX TagClass   (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX University (PRIMARY_ID id UINT, name STRING, url STRING);
+CREATE VERTEX Company    (PRIMARY_ID id UINT, name STRING, url STRING);
+
+CREATE VERTEX Person (PRIMARY_ID id UINT, firstName STRING, lastName STRING,
+                       gender STRING, birthday DATETIME, creationDate DATETIME,
+                       locationIP STRING, browserUsed STRING,
+                       speaks SET<STRING>, email SET<STRING>);
+
+CREATE VERTEX Forum (PRIMARY_ID id UINT, title STRING, creationDate DATETIME);
+
+CREATE VERTEX Message (PRIMARY_ID id UINT, messageType STRING, creationDate DATETIME,
+                        locationIP STRING, browserUsed STRING, language STRING,
+                        content STRING, length INT, imageFile STRING);

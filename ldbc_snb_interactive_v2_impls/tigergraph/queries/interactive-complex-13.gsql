@@ -1,0 +1,37 @@
+// Q13. Single shortest path
+//
+// :params { person1Id: 8796093022390, person2Id: 8796093022357 }
+//
+CREATE QUERY interactive_complex_13(VERTEX<Person> person1Id, VERTEX<Person> person2Id) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    OrAccum<BOOL> @visited;
+    OrAccum<BOOL> @isTarget;
+    INT distance = 0;
+    BOOL found = false;
+
+    Start = {person1Id};
+    Target = {person2Id};
+
+    _ = SELECT t FROM Target:t ACCUM t.@isTarget += true;
+    _ = SELECT s FROM Start:s ACCUM s.@visited += true;
+
+    Frontier = Start;
+    WHILE found == false AND Frontier.size() > 0 DO
+        Frontier =
+            SELECT c FROM Frontier:p -(KNOWS:e)- Person:c
+            WHERE c.@visited == false
+            ACCUM c.@visited += true;
+        distance = distance + 1;
+
+        FoundCheck = SELECT c FROM Frontier:c WHERE c.@isTarget == true;
+        IF FoundCheck.size() > 0 THEN
+            found = true;
+        END;
+    END;
+
+    IF found == false THEN
+        distance = -1;
+    END;
+
+    PRINT distance AS shortestPathLength;
+}

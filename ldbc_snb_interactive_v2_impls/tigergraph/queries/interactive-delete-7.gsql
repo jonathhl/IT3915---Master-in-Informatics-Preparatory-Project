@@ -1,0 +1,20 @@
+CREATE QUERY interactive_delete_7(VERTEX<Message> commentId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+    
+    OrAccum<BOOL> @inClosure;
+
+    Comment = {commentId};
+
+    _ = SELECT c FROM Comment:c ACCUM c.@inClosure += true;
+
+    WHILE Comment.size() > 0 DO
+        Comment =
+            SELECT c FROM Comment:parent -(<REPLY_OF_REVERSE:e)- Message:m
+            WHERE m.@inClosure == false
+            ACCUM m.@inClosure += true;
+    END;
+
+    Comments = SELECT m FROM Message:m WHERE m.@inClosure == true;
+
+    // DEL 7: Remove comment subthread
+    DELETE c FROM Comments:c;
+}

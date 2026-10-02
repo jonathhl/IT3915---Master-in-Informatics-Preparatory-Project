@@ -1,0 +1,22 @@
+// IS3. Friends of a person
+//
+// :params { personId: 10995116277794 }
+//
+CREATE QUERY interactive_short_3(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    MaxAccum<DATETIME> @friendshipCreationDate;
+
+    Start = {personId}
+
+    Result = 
+        SELECT f FROM Start:s -(KNOWS:e)- Person:f
+        ACCUM f.@friendshipCreationDate += e.creationDate
+        ORDER BY f.@friendshipCreationDat DESC, getvid(f) ASC;
+
+    PRINT Result[
+        Result.id                       AS personId,
+        Result.firstName                AS firstName,
+        Result.lastName                 AS lastName,
+        Result.@friendshipCreationDate  AS friendshipCreationDate
+    ];
+}

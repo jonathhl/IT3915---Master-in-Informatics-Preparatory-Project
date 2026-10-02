@@ -1,0 +1,29 @@
+// Q4. New topics
+// :params { personId: 4398046511333, startDate: 1275350400000, endDate: 1277856000000 }
+//
+CREATE QUERY interactive_complex_4(VERTEX<Person> personId, DATETIME startDate, DATETIME endDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    SumAccum<INT> @postCount;
+    SumAccum<INT> @invalidCount;
+    
+    Start = {personId};
+
+    Friends = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
+
+    Tags =
+        SELECT t FROM Friends:s -(<HAS_CREATOR_REVERSE:e)- Message:p -(HAS_TAG>:e2)- Tag:t
+        WHERE p.messageType == "Post"
+        ACCUM t.@postCount += (p.creationDate >= startDate AND p.creationDate < endDate) ? 1 : 0,
+              t.invalidCount += (p.createdDate < startDate) ? 1 : 0;
+
+    Result =
+        SELECT t FROM Tags:t
+        WHERE t.@postCount > 0 AND t.@invalidCount == 0
+        ORDER BY t.@postCount DESC, t.name ASC
+        LIMIT 10;
+
+    PRINT Result[
+        Result.name         AS tagName,
+        Result.@postCount   AS postCount
+    ];
+}

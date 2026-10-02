@@ -1,0 +1,29 @@
+CREATE QUERY interactive_update_7(
+    VERTEX<Person> authorPersonId,
+    VERTEX<Country> countryId,
+    INT commentId,
+    INT replyToPostId,
+    INT replyToCommentId,
+    DATETIME creationDate,
+    STRING locationIP,
+    STRING browserUsed,
+    STRING content,
+    STRING length,
+    SET<INT> tagIds
+) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+
+    INT replyToMessageId = replyToPostId + replyToCommentId;
+
+    INSERT INTO VERTEX Message VALUES
+      (commentId, "Comment", creationDate, locationIP, browserUsed, "", content, length, "");
+    
+    INSERT INTO EDGE HAS_CREATOR VALUES (commentId, authorPersonId);
+
+    INSERT INTO EDGE REPLY_OF VALUES (commentId, replyToMessageId);
+
+    INSERT INTO EDGE MESSAGE_IS_LOCATED_IN VALUES (commentId, countryId);
+
+    FOREACH tagId IN tagIds DO
+        INSERT INTO EDGE HAS_TAG VALUES (commentId, tagId);
+    END;
+}

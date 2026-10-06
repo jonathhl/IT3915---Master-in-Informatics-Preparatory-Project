@@ -24,7 +24,7 @@ CREATE QUERY interactive_complex_9(VERTEX<Person> personId, INT maxDate) FOR GRA
         WHERE msg.creationDate < maxDate
         ACCUM msg.@author += f,
             msg.@postOrCommentContent += (msg.content != "" ? msg.content : msg.imageFile)
-        ORDER BY msg.creationDate DESC, getvid(msg) ASC
+        ORDER BY msg.creationDate DESC, msg.id ASC
         LIMIT 20; 
 
     PRINT Result[

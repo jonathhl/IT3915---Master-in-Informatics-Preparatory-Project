@@ -29,7 +29,7 @@ CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT month) FOR GRAP
         OR    (month(f.birthday) == (month % 12) + 1 AND day(f.birthday) < 22);
 
     _ =
-        SELECT t FROM Start:p -(PERSON_HAS_INTEREST_IN>:e)- Tag:t
+        SELECT t FROM Start:p -(HAS_INTEREST>:e)- Tag:t
         ACCUM t.@isPersonInterest += true;
 
     Posts =
@@ -51,7 +51,7 @@ CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT month) FOR GRAP
 
     Result =
         SELECT f FROM BirthdayMatch:f
-        ORDER BY (2 * f.@commonPostCount - f.@postCount) DESC, getvid(f) ASC
+        ORDER BY (2 * f.@commonPostCount - f.@postCount) DESC, f.id ASC
         LIMIT 10;
 
     PRINT Result[

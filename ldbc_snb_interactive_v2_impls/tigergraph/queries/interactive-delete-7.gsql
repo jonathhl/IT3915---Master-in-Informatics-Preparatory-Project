@@ -4,11 +4,11 @@ CREATE QUERY interactive_delete_7(VERTEX<Message> commentId) FOR GRAPH ldbc_snb_
 
     Comment = {commentId};
 
-    _ = SELECT c FROM Comment:c ACCUM c.@inClosure += true;
+    _ = SELECT c FROM Message:c WHERE c.messageType == "Comment" ACCUM c.@inClosure += true;
 
     WHILE Comment.size() > 0 DO
         Comment =
-            SELECT c FROM Comment:parent -(<REPLY_OF_REVERSE:e)- Message:m
+            SELECT c FROM Message:parent -(<REPLY_OF_REVERSE:e)- Message:m
             WHERE m.@inClosure == false
             ACCUM m.@inClosure += true;
     END;

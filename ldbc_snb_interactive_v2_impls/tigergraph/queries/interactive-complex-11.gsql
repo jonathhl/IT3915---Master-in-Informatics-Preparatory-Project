@@ -23,7 +23,7 @@ CREATE QUERY interactive_complex_11(VERTEX<Person>, personId, STRING countryName
         WHERE f != personId;
 
     _ =
-        SELECT co FROM (Hop1 UNION Hop2):f -(PERSON_WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:country
+        SELECT co FROM (Hop1 UNION Hop2):f -(WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:country
         WHERE country.name == countryName AND e.workFrom < workFromYear
         ACCUM @@topReferrals += JobRef_Tuple(f.id, f.firstName, f.lastName, co.name, e.workFrom);
 

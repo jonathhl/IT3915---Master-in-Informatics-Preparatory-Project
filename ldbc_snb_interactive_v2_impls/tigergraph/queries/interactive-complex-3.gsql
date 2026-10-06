@@ -39,7 +39,7 @@ CREATE QUERY interactive_complex_3(VERTEX<Person> personId, STRING countryXName,
     Result =
         SELECT f FROM Counted:f
         WHERE f.@xCount > 0 AND f.@yCount > 0
-        ORDER BY (f.@xCount + f.@yCount) DESC, getvid(f) ASC
+        ORDER BY (f.@xCount + f.@yCount) DESC, f.id ASC
         LIMIT 20;
 
     PRINT Result[

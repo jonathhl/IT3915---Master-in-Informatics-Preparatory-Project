@@ -2,34 +2,33 @@
 //
 // :params { messageId: 206158432794 }
 //
-CREATE QUERY interactive_short_7(VERTEX<Message> messageId) FOR GRAPH ldbc_snb SYNTAX V2 {
+CREATE QUERY interactive_short_7(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-  OrAccum<BOOL>    @knowsOriginalAuthor;
-  MaxAccum<INT>    @authorId;
-  MaxAccum<STRING> @authorFirstName;
-  MaxAccum<STRING> @authorLastName;
+  OrAccum<BOOL>               @knowsOriginalAuthor;
+  MaxAccum<INT>               @authorId;
+  MaxAccum<STRING>            @authorFirstName;
+  MaxAccum<STRING>            @authorLastName;
+  SetAccum<VERTEX<Person>>    @@originalAuthor;
 
   Start = {messageId};
 
-  # the original message's own author
-  OriginalAuthor =
+  _ =
     SELECT a
-    FROM Start:m -(HAS_CREATOR>:e)- Person:a;
+    FROM Start:m -(HAS_CREATOR>:e)- Person:a
+    ACCUM @@originalAuthor += a;
 
-  # direct comments replying to the message, with their author attached
   Comments =
     SELECT c
     FROM Start:m -(REPLY_OF_REVERSE>:e)- Message:c -(HAS_CREATOR>:e2)- Person:p
-    WHERE c.messageType == "Comment"
     ACCUM
         c.@authorId        += p.id,
         c.@authorFirstName += p.firstName,
         c.@authorLastName  += p.lastName;
 
-  # mark comments whose author already KNOWS the original message's author
   _ =
-    SELECT p
-    FROM Comments:c -(HAS_CREATOR>:e)- Person:p -(KNOWS:e2)- OriginalAuthor:a
+    SELECT a
+    FROM Comments:c -(HAS_CREATOR>:e)- Person:p -(KNOWS:e2)- Person:a
+    WHERE @@originalAuthor.contains(a)
     ACCUM c.@knowsOriginalAuthor += true;
 
   Result =
@@ -44,6 +43,6 @@ CREATE QUERY interactive_short_7(VERTEX<Message> messageId) FOR GRAPH ldbc_snb S
       Result.@authorId            AS replyAuthorId,
       Result.@authorFirstName     AS replyAuthorFirstName,
       Result.@authorLastName      AS replyAuthorLastName,
-      Result.@knowsOriginalAuthor AS replyAuthorKnowsOriginalMessageAuthor
+      Result.@knowsOriginalAuthor AS isReplyAuthorKnowsOriginalMessageAuthor
   ];
 }

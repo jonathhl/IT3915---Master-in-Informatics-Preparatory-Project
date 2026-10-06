@@ -4,44 +4,50 @@
 //
 CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    TYPEDEF TUPLE<INT likeTime, INT msgId, VERTEX<Message> msg> Like_Tuple;
+    TYPEDEF TUPLE<INT likeTime, INT msgId, STRING msgContent, INT msgCreationDate> Like_Tuple;
 
     HeapAccum<Like_Tuple>(1, likeTime DESC, msgId ASC) @latestLike;
-    MaxAccum<INT> @likeTime;
-    MaxAccum<INT> @msgId;
-    ListAccum<VERTEX<Message>> @msgRef;
-    OrAccum<BOOL> @knowsPerson;
+    MaxAccum<INT>    @likeCreationDate;
+    MaxAccum<INT>    @messageId;
+    MaxAccum<STRING> @messageContent;
+    MaxAccum<INT>    @minutesLatency;
+    OrAccum<BOOL>    @knowsPerson;
+    OrAccum<BOOL>    @isNew;
 
     Start = {personId};
 
+    Messages = SELECT m FROM Start:s -(HAS_CREATOR_REVERSE>:e)- Message:m;
+
     Likers =
-        SELECT liker FROM Start:p -(<HAS_CREATOR_REVERSE:e)- Message:msg -(<LIKES_REVERSE:e2)- Person:liker
-        ACCUM liker.@latestLike += Like_Tuple(e2.creationDate, msg.id, msg)
-        POST-ACCUM (
-            FOREACH tup in liker.@latestLike DO
-                liker.@likeTime += tup.likeTime,
-                liker.@msgId += tup.msgId,
-                liker.@msgRef += tup.msg
-            END
-        )
+        SELECT liker FROM Messages:m -(LIKES_REVERSE>:e)- Person:liker
+        ACCUM liker.@latestLike += Like_Tuple(e.creationDate, m.id,
+                                              CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END,
+                                              m.creationDate)
+        POST-ACCUM
+            liker.@likeCreationDate = liker.@latestLike.top().likeTime,
+            liker.@messageId        = liker.@latestLike.top().msgId,
+            liker.@messageContent   = liker.@latestLike.top().msgContent,
+            liker.@minutesLatency   = (liker.@latestLike.top().likeTime - liker.@latestLike.top().msgCreationDate) / 60000;
 
     _ =
-        SELECT liker FROM Likers:liker -(KNOWS:e)- Start:p
+        SELECT liker FROM Likers:liker -(KNOWS:e)- Person:p
+        WHERE p == personId
         ACCUM liker.@knowsPerson += true;
 
     Result =
         SELECT liker FROM Likers:liker
-        ORDER BY liker.@latestLike.top().likeTime DESC, liker.id ASC
+        POST-ACCUM liker.@isNew = NOT liker.@knowsPerson
+        ORDER BY liker.@likeCreationDate DESC, liker.id ASC
         LIMIT 20;
 
     PRINT Result[
-        Result.id                                                                   AS personId,
-        Result.firstName                                                            AS firstName,
-        Result.lastName                                                             AS lastName,
-        Result.@llikeTime                                                           AS likeCreationDate,
-        Result.@msgId                                                               AS commentOrPostId,
-        COALESCE(Result.content, Result.imageFile)                                  AS commentOrPostContent,
-        datetime_diff(Result.@likeTime, Result.@msgRef.get(0).creationDate) / 60    AS minutesLatency,
-        NOT Result.@knowsPerson                                                     AS isNew // 3
+        Result.id                   AS personId,
+        Result.firstName            AS personFirstName,
+        Result.lastName             AS personLastName,
+        Result.@likeCreationDate    AS likeCreationDate,
+        Result.@messageId           AS messageId,
+        Result.@messageContent      AS messageContent,
+        Result.@minutesLatency      AS minutesLatency,
+        Result.@isNew               AS isNew
     ];
 }

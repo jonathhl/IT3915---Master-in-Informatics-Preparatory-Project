@@ -5,31 +5,27 @@
 CREATE QUERY interactive_complex_13(VERTEX<Person> person1Id, VERTEX<Person> person2Id) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
     OrAccum<BOOL> @visited;
-    OrAccum<BOOL> @isTarget;
+    OrAccum<BOOL> @@found;
     INT distance = 0;
-    BOOL found = false;
 
     Start = {person1Id};
-    Target = {person2Id};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    _ = SELECT t FROM Target:t ACCUM t.@isTarget += true;
-    _ = SELECT s FROM Start:s ACCUM s.@visited += true;
+    IF person1Id == person2Id THEN
+        @@found += true;
+    END;
 
     Frontier = Start;
-    WHILE found == false AND Frontier.size() > 0 DO
+    WHILE @@found == false AND Frontier.size() > 0 DO
         Frontier =
             SELECT c FROM Frontier:p -(KNOWS:e)- Person:c
             WHERE c.@visited == false
-            ACCUM c.@visited += true;
+            ACCUM IF c == person2Id THEN @@found += true END
+            POST-ACCUM c.@visited = true;
         distance = distance + 1;
-
-        FoundCheck = SELECT c FROM Frontier:c WHERE c.@isTarget == true;
-        IF FoundCheck.size() > 0 THEN
-            found = true;
-        END;
     END;
 
-    IF found == false THEN
+    IF @@found == false THEN
         distance = -1;
     END;
 

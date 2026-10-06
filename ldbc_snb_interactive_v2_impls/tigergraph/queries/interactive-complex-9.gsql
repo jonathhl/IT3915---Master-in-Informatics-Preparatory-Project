@@ -4,35 +4,33 @@
 //
 CREATE QUERY interactive_complex_9(VERTEX<Person> personId, INT maxDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    ListAccum<VERTEX<Person>> @author;
-    MaxAccum<STRING>          @postOrCommentContent;
-    
+    OrAccum<BOOL>    @visited;
+    MaxAccum<INT>    @creatorId;
+    MaxAccum<STRING> @creatorFirstName;
+    MaxAccum<STRING> @creatorLastName;
+
     Start = {personId};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    Hop1 =
-        SELECT f
-        FROM Start:s -(KNOWS:e)- Person:f
-        WHERE f != personId;
+    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
 
-    Hop2 =
-        SELECT f
-        FROM Hop1:s -(KNOWS:e)- Person:f
-        WHERE f != personId;
+    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
+
+    Friends = Hop1 UNION Hop2;
 
     Result =
-        SELECT msg FROM (Hop1 UNION Hop2):f -(HAS_CREATOR_REVERSE:e)- Message:msg
-        WHERE msg.creationDate < maxDate
-        ACCUM msg.@author += f,
-            msg.@postOrCommentContent += (msg.content != "" ? msg.content : msg.imageFile)
-        ORDER BY msg.creationDate DESC, msg.id ASC
-        LIMIT 20; 
+        SELECT m FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:m
+        WHERE m.creationDate < maxDate
+        ACCUM m.@creatorId += f.id, m.@creatorFirstName += f.firstName, m.@creatorLastName += f.lastName
+        ORDER BY m.creationDate DESC, m.id ASC
+        LIMIT 20;
 
     PRINT Result[
-        Result.@author.get(0).id               AS personId,
-        Result.@author.get(0).firstName        AS personFirstName,
-        Result.@author.get(0).lastName         AS personLastName,
-        Result.id                              AS commentOrPostId,
-        Result.@postOrCommentContent           AS commentOrPostContent,
-        Result.creationDate                    AS commentOrPostCreationDate
+        Result.@creatorId                                                           AS personId,
+        Result.@creatorFirstName                                                    AS personFirstName,
+        Result.@creatorLastName                                                     AS personLastName,
+        Result.id                                                                   AS messageId,
+        CASE WHEN Result.content != "" THEN Result.content ELSE Result.imageFile END AS messageContent,
+        Result.creationDate                                                         AS messageCreationDate
     ];
 }

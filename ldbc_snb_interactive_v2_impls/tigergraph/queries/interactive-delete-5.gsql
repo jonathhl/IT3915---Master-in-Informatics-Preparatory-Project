@@ -1,8 +1,7 @@
 CREATE QUERY interactive_delete_5(VERTEX<Person> personId, VERTEX<Forum> forumId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    Person = {personId};
-    Fora = {forumId};
+    ForumSet = {forumId};
 
     // DEL 5: Remove forum membership
-    DELETE e FROM Person:p -(HAS_MEMBER_REVERSE>:e)- Fora:f;
+    DELETE e FROM ForumSet:f -(HAS_MEMBER>:e)- Person:p WHERE p == personId;
 }

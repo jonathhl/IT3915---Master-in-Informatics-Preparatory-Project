@@ -2,56 +2,60 @@
 //
 // :params { personId: 10995116277795 }
 //
-CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb SYNTAX V2 {
+CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-  ListAccum<VERTEX<Message>> @origin;
-  MaxAccum<INT>              @rootPostId;
-  MaxAccum<INT>              @rootAuthorId;
-  MaxAccum<STRING>           @rootAuthorFirstName;
-  MaxAccum<STRING>           @rootAuthorLastName;
-  MaxAccum<STRING>           @content;
+  TYPEDEF TUPLE<INT postId, INT authorId, STRING authorFirstName, STRING authorLastName> Root_Tuple;
+
+  SetAccum<VERTEX<Message>>              @origins;
+  MapAccum<VERTEX<Message>, Root_Tuple>  @@rootOf;
+  MaxAccum<INT>                          @rootPostId;
+  MaxAccum<INT>                          @rootAuthorId;
+  MaxAccum<STRING>                       @rootAuthorFirstName;
+  MaxAccum<STRING>                       @rootAuthorLastName;
 
   Start = {personId};
 
   RecentMessages =
     SELECT m
     FROM Start:p -(HAS_CREATOR_REVERSE>:e)- Message:m
+    POST-ACCUM m.@origins += m
     ORDER BY m.creationDate DESC, m.id ASC
-    LIMIT 10
-    ACCUM
-        m.@origin  += m,
-        m.@content += (m.content != "" ? m.content : m.imageFile);
+    LIMIT 10;
 
+  // Walk up the reply chains until each reaches its post
   Walking = RecentMessages;
   WHILE Walking.size() > 0 DO
       _ =
-        SELECT curr
+        SELECT author
         FROM Walking:curr -(HAS_CREATOR>:e)- Person:author
         WHERE curr.messageType == "Post"
         ACCUM
-            FOREACH o IN curr.@origin DO
-                o.@rootPostId          += curr.id,
-                o.@rootAuthorId        += author.id,
-                o.@rootAuthorFirstName += author.firstName,
-                o.@rootAuthorLastName  += author.lastName
+            FOREACH o IN curr.@origins DO
+                @@rootOf += (o -> Root_Tuple(curr.id, author.id, author.firstName, author.lastName))
             END;
 
       Walking =
         SELECT next
         FROM Walking:curr -(REPLY_OF>:e)- Message:next
-        WHERE curr.messageType != "Post"
-        ACCUM next.@origin += curr.@origin;
+        ACCUM next.@origins += curr.@origins;
   END;
 
-  Result = SELECT m FROM RecentMessages:m ORDER BY m.creationDate DESC, m.id ASC;
+  Result =
+    SELECT m FROM RecentMessages:m
+    POST-ACCUM
+        m.@rootPostId          = @@rootOf.get(m).postId,
+        m.@rootAuthorId        = @@rootOf.get(m).authorId,
+        m.@rootAuthorFirstName = @@rootOf.get(m).authorFirstName,
+        m.@rootAuthorLastName  = @@rootOf.get(m).authorLastName
+    ORDER BY m.creationDate DESC, m.id ASC;
 
   PRINT Result[
-      Result.id                   AS messageId,
-      Result.@content             AS messageContent,
-      Result.creationDate         AS messageCreationDate,
-      Result.@rootPostId          AS postId,
-      Result.@rootAuthorId        AS personId,
-      Result.@rootAuthorFirstName AS personFirstName,
-      Result.@rootAuthorLastName  AS personLastName
+      Result.id                                                                    AS messageId,
+      CASE WHEN Result.content != "" THEN Result.content ELSE Result.imageFile END AS messageContent,
+      Result.creationDate                                                          AS messageCreationDate,
+      Result.@rootPostId                                                           AS originalPostId,
+      Result.@rootAuthorId                                                         AS originalPostAuthorId,
+      Result.@rootAuthorFirstName                                                  AS originalPostAuthorFirstName,
+      Result.@rootAuthorLastName                                                   AS originalPostAuthorLastName
   ];
 }

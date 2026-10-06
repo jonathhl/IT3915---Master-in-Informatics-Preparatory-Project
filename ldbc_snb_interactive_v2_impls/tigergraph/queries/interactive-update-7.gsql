@@ -8,18 +8,20 @@ CREATE QUERY interactive_update_7(
     STRING locationIP,
     STRING browserUsed,
     STRING content,
-    STRING length,
+    INT length,
     SET<INT> tagIds
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    INT replyToMessageId = replyToPostId + replyToCommentId;
-
     INSERT INTO VERTEX Message VALUES
       (commentId, "Comment", creationDate, locationIP, browserUsed, "", content, length, "");
-    
+
     INSERT INTO EDGE HAS_CREATOR VALUES (commentId, authorPersonId);
 
-    INSERT INTO EDGE REPLY_OF VALUES (commentId, replyToMessageId);
+    IF replyToPostId != -1 THEN
+        INSERT INTO EDGE REPLY_OF VALUES (commentId, replyToPostId);
+    ELSE
+        INSERT INTO EDGE REPLY_OF VALUES (commentId, replyToCommentId);
+    END;
 
     INSERT INTO EDGE MESSAGE_IS_LOCATED_IN VALUES (commentId, countryId);
 

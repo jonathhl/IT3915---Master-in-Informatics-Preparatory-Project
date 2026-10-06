@@ -9,7 +9,7 @@
 // interactive-complex-14. This query most likely will need adjusting after tests have been run on actual data
 ALTER EDGE KNOWS ADD ATTRIBUTE (weight INT DEFAULT 1);
 
-CREATE QUERY update_knows_weights() FOR GRAPH ldbc_snb SYNTAX V2 {
+CREATE QUERY update_knows_weights() FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
   MapAccum<VERTEX<Person>, INT> @interactionCount;
 

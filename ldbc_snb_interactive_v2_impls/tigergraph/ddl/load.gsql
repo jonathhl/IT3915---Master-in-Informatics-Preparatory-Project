@@ -4,48 +4,63 @@
 CREATE LOADING JOB load_vertices FOR GRAPH ldbc_snb_tigergraph {
     // static
     DEFINE FILENAME f_place        = "/home/tigergraph/csv/initial_snapshot/static/Place/";
+    DEFINE HEADER h_place          = "id", "name", "url", "type";
     DEFINE FILENAME f_organisation = "/home/tigergraph/csv/initial_snapshot/static/Organisation/";
+    DEFINE HEADER h_organisation   = "id", "type", "name", "url";
     DEFINE FILENAME f_tag          = "/home/tigergraph/csv/initial_snapshot/static/Tag/";
     DEFINE FILENAME f_tagclass     = "/home/tigergraph/csv/initial_snapshot/static/TagClass/";
+    DEFINE HEADER h_tag            = "id", "name", "url";    // also used for TagClass
     // dynamic
     DEFINE FILENAME f_person       = "/home/tigergraph/csv/initial_snapshot/dynamic/Person/";
+        DEFINE HEADER h_person     = "creationDate", "id", "firstName", "lastName", "gender",
+                                     "birthday", "locationIP", "browserUsed", "speaks", "email";
     DEFINE FILENAME f_forum        = "/home/tigergraph/csv/initial_snapshot/dynamic/Forum/";
+    DEFINE HEADER h_forum          = "creationDate", "id", "title";
     DEFINE FILENAME f_comment      = "/home/tigergraph/csv/initial_snapshot/dynamic/Comment/";
+    DEFINE HEADER h_comment        = "creationDate", "id", "locationIP", "browserUsed", "content", "length";
     DEFINE FILENAME f_post         = "/home/tigergraph/csv/initial_snapshot/dynamic/Post/";
+    DEFINE HEADER h_post           = "creationDate", "id", "imageFile", "locationIP", "browserUsed",
+                                     "language", "content", "length";
+
+
 
     // Place: id|name|url|type, split by type
-    LOAD f_place TO VERTEX Continent VALUES ($0, $1, $2) WHERE $3 == "Continent",
-                 TO VERTEX Country   VALUES ($0, $1, $2) WHERE $3 == "Country",
-                 TO VERTEX City      VALUES ($0, $1, $2) WHERE $3 == "City"
-        USING SEPARATOR="|", HEADER="false", QUOTE="double";
+    LOAD f_place TO VERTEX Continent VALUES ($"id", $"name", $"url") WHERE $"type" == "Continent",
+                 TO VERTEX Country   VALUES ($"id", $"name", $"url") WHERE $"type" == "Country",
+                 TO VERTEX City      VALUES ($"id", $"name", $"url") WHERE $"type" == "City"
+        USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_place";
 
     // Organisation: id|type|name|url, split by type
-    LOAD f_organisation TO VERTEX University VALUES ($0, $2, $3) WHERE $1 == "University",
-                        TO VERTEX Company    VALUES ($0, $2, $3) WHERE $1 == "Company"
-        USING SEPARATOR="|", HEADER="false", QUOTE="double";
+    LOAD f_organisation TO VERTEX University VALUES ($"id", $"name", $"url") WHERE $"type" == "University",
+                        TO VERTEX Company    VALUES ($"id", $"name", $"url") WHERE $"type" == "Company"
+        USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_organisation";
 
     // Tag, TagClass: id|name|url
-    LOAD f_tag      TO VERTEX Tag      VALUES ($0, $1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double";
-    LOAD f_tagclass TO VERTEX TagClass VALUES ($0, $1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double";
+    LOAD f_tag      TO VERTEX Tag      VALUES ($"id", $"name", $"url") USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_tag";
+    LOAD f_tagclass TO VERTEX TagClass VALUES ($"id", $"name", $"url") USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_tag";
 
     // Person: creationDate|id|firstName|lastName|gender|birthday|locationIP|browserUsed|speaks|email
     LOAD f_person TO VERTEX Person
-        VALUES ($1, $2, $3, $4, $5, $0, $6, $7, SPLIT($8, ";"), SPLIT($9, ";"))
-        USING SEPARATOR="|", HEADER="false", QUOTE="double";
+        VALUES ($"id", $"firstName", $"lastName", $"gender", $"birthday", $"creationDate",
+                $"locationIP", $"browserUsed", SPLIT($"speaks", ";"), SPLIT($"email", ";"))
+        USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_person";
 
     // Forum: creationDate|id|title
-    LOAD f_forum TO VERTEX Forum VALUES ($1, $2, $0)
-        USING SEPARATOR="|", HEADER="false", QUOTE="double";
+    LOAD f_forum TO VERTEX Forum VALUES ($"id", $"title", $"creationDate")
+        USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_forum";
 
     // Comment: creationDate|id|locationIP|browserUsed|content|length
     LOAD f_comment TO VERTEX Message
-        VALUES ($1, "Comment", $0, $2, $3, "", $4, $5, "")
-        USING SEPARATOR="|", HEADER="false", QUOTE="double";
+    LOAD f_comment TO VERTEX Message
+        VALUES ($"id", "Comment", $"creationDate", $"locationIP", $"browserUsed", "",
+                $"content", $"length", "")
+        USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_comment";
 
     // Post: creationDate|id|imageFile|locationIP|browserUsed|language|content|length
     LOAD f_post TO VERTEX Message
-        VALUES ($1, "Post", $0, $3, $4, $5, $6, $7, $2)
-        USING SEPARATOR="|", HEADER="false", QUOTE="double";
+        VALUES ($"id", "Post", $"creationDate", $"locationIP", $"browserUsed", $"language",
+                $"content", $"length", $"imageFile")
+        USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_post";
 }
 
 CREATE LOADING JOB load_edges FOR GRAPH ldbc_snb_tigergraph {
@@ -75,40 +90,49 @@ CREATE LOADING JOB load_edges FOR GRAPH ldbc_snb_tigergraph {
     DEFINE FILENAME f_post_hasTag                  = "/home/tigergraph/csv/initial_snapshot/dynamic/Post_hasTag_Tag/";
     DEFINE FILENAME f_post_isLocatedIn             = "/home/tigergraph/csv/initial_snapshot/dynamic/Post_isLocatedIn_Country/";
 
+    DEFINE HEADER h_static_edge                    = "src", "dst";
+    DEFINE HEADER h_dynamic_edge                   = "creationDate", "src", "dst";
+    DEFINE HEADER h_study_at                       = "creationDate", "src", "dst", "classYear";
+    DEFINE HEADER h_work_at                        = "creationDate", "src", "dst", "workFrom";
+
     // Mixed files: each row only succeeds for the edge type whose endpoint vertices exist,
     // so City->Country and Country->Continent rows sort themselves out (same for organisations)
-    LOAD f_place_isPartOf_place TO EDGE IS_PART_OF         VALUES ($0, $1),
-                                TO EDGE COUNTRY_IS_PART_OF VALUES ($0, $1)
-        USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_organisation_isLocatedIn TO EDGE UNIVERSITY_IS_LOCATED_IN VALUES ($0, $1),
-                                    TO EDGE COMPANY_IS_LOCATED_IN    VALUES ($0, $1)
-        USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-
-    LOAD f_tag_hasType_tagclass  TO EDGE TAG_CLASS_OF         VALUES ($0, $1) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_tagclass_isSubclassOf TO EDGE TAGCLASS_OF_TAGCLASS VALUES ($0, $1) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
+    LOAD f_place_isPartOf_place TO EDGE IS_PART_OF         VALUES ($"src", $"dst"),
+                                TO EDGE COUNTRY_IS_PART_OF VALUES ($"src", $"dst")
+        USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_static_edge";
+    LOAD f_organisation_isLocatedIn TO EDGE UNIVERSITY_IS_LOCATED_IN VALUES ($"src", $"dst"),
+                                    TO EDGE COMPANY_IS_LOCATED_IN    VALUES ($"src", $"dst")
+        USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_static_edge";
+    LOAD f_tag_hasType_tagclass  TO EDGE TAG_CLASS_OF         VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_static_edge";
+    LOAD f_tagclass_isSubclassOf TO EDGE TAGCLASS_OF_TAGCLASS VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_static_edge";
 
     // Edges with a creationDate attribute
-    LOAD f_person_knows         TO EDGE KNOWS      VALUES ($1, $2, $0) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_forum_hasMember      TO EDGE HAS_MEMBER VALUES ($1, $2, $0) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_person_likes_comment TO EDGE LIKES      VALUES ($1, $2, $0) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_person_likes_post    TO EDGE LIKES      VALUES ($1, $2, $0) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
+    LOAD f_person_knows TO EDGE KNOWS VALUES ($"src", $"dst", $"creationDate")
+        USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_forum_hasMember      TO EDGE HAS_MEMBER VALUES ($"src", $"dst", $"creationDate") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_person_likes_comment TO EDGE LIKES      VALUES ($"src", $"dst", $"creationDate") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_person_likes_post    TO EDGE LIKES      VALUES ($"src", $"dst", $"creationDate") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
 
     // Edges with another attribute in the last column
-    LOAD f_person_studyAt TO EDGE STUDY_AT VALUES ($1, $2, $3) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_person_workAt  TO EDGE WORK_AT  VALUES ($1, $2, $3) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
+    LOAD f_person_studyAt TO EDGE STUDY_AT VALUES ($"src", $"dst", $"classYear")
+        USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_study_at";
+    LOAD f_person_workAt TO EDGE WORK_AT VALUES ($"src", $"dst", $"workFrom")
+        USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_work_at";
 
     // Edges without attributes (the creationDate column is not stored)
-    LOAD f_comment_hasCreator      TO EDGE HAS_CREATOR           VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_post_hasCreator         TO EDGE HAS_CREATOR           VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_comment_hasTag          TO EDGE HAS_TAG               VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_post_hasTag             TO EDGE HAS_TAG               VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_comment_isLocatedIn     TO EDGE MESSAGE_IS_LOCATED_IN VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_post_isLocatedIn        TO EDGE MESSAGE_IS_LOCATED_IN VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_comment_replyOf_comment TO EDGE REPLY_OF              VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_comment_replyOf_post    TO EDGE REPLY_OF              VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_forum_containerOf       TO EDGE CONTAINER_OF          VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_forum_hasModerator      TO EDGE HAS_MODERATOR         VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_forum_hasTag            TO EDGE FORUM_HAS_TAG         VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_person_hasInterest      TO EDGE HAS_INTEREST          VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
-    LOAD f_person_isLocatedIn      TO EDGE PERSON_IS_LOCATED_IN  VALUES ($1, $2) USING SEPARATOR="|", HEADER="false", QUOTE="double", VERTEX_MUST_EXIST="true";
+    LOAD f_comment_hasCreator TO EDGE HAS_CREATOR VALUES ($"src", $"dst")
+        USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+
+    LOAD f_post_hasCreator         TO EDGE HAS_CREATOR           VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_comment_hasTag          TO EDGE HAS_TAG               VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_post_hasTag             TO EDGE HAS_TAG               VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_comment_isLocatedIn     TO EDGE MESSAGE_IS_LOCATED_IN VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_post_isLocatedIn        TO EDGE MESSAGE_IS_LOCATED_IN VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_comment_replyOf_comment TO EDGE REPLY_OF              VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_comment_replyOf_post    TO EDGE REPLY_OF              VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_forum_containerOf       TO EDGE CONTAINER_OF          VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_forum_hasModerator      TO EDGE HAS_MODERATOR         VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_forum_hasTag            TO EDGE FORUM_HAS_TAG         VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_person_hasInterest      TO EDGE HAS_INTEREST          VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
+    LOAD f_person_isLocatedIn      TO EDGE PERSON_IS_LOCATED_IN  VALUES ($"src", $"dst") USING SEPARATOR="|", QUOTE="double", VERTEX_MUST_EXIST="true", USER_DEFINED_HEADER="h_dynamic_edge";
 }

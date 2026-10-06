@@ -12,3 +12,4 @@ validation_params.csv
 *-expected.json
 *.DS_Store
 *.report
+scratch/

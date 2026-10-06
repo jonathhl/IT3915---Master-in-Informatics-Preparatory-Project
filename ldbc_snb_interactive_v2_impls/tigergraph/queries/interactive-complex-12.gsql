@@ -43,7 +43,7 @@ CREATE QUERY interactive_complex_12(VERTEX<Person>, personId, STRING tagClassNam
     Result =
         SELECT f FROM Friends:f
         WHERE f.@comments.size() > 0
-        ORDER BY f.@comments.size() DESC, getvid(f) ASC
+        ORDER BY f.@comments.size() DESC, f.id ASC
         LIMIT 20;
     
     

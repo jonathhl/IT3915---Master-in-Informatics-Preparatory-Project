@@ -4,5 +4,5 @@ CREATE QUERY interactive_delete_3(VERTEX<Person> personId, VERTEX<Message> comme
     Comment = {commentId};
 
     // DEL 3: Remove comment like
-    DELETE e FROM Person:p -(LIKES>:e)- Comment:m;
+    DELETE e FROM Person:p -(LIKES>:e)- Message:m WHERE m.messageType == "comment";
 }

@@ -5,11 +5,11 @@ CREATE QUERY interactive_delete_6(VERTEX<Message> postId) FOR GRAPH ldbc_snb_tig
     Post = {postId};
 
     _ =
-        SELECT p FROM Post:p ACCUM m.@inClosure += true;
+        SELECT p FROM Message:p WHERE p.messageType == "Post" ACCUM m.@inClosure += true;
 
     WHILE Post.size() > 0 DO
         Post =
-            SELECT m FROM Post:parent -(<REPLY_OF_REVERSE:e)- Message:m
+            SELECT m FROM Message:parent -(<REPLY_OF_REVERSE:e)- Message:m
             WHERE m.@inClosure == false
             ACCUM m.@inClosure += true;
     END;

@@ -16,7 +16,7 @@ CREATE QUERY interactive_complex_2(VERTEX<Person> personId, INT maxDate) FOR GRA
         FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:m;
         WHERE m.creationDate < maxDate;
         ACCUM m.@creator += f, m.@postOrCommentContent += (m.content != "" ? m.content : m.imageFile)
-        ORDER BY m.creationDate DESC, getvid(m) ASC
+        ORDER BY m.creationDate DESC, m.id ASC
         LIMIT 20;
 
     PRINT Messages[

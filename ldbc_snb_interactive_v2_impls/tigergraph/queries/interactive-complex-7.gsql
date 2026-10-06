@@ -31,7 +31,7 @@ CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
 
     Result =
         SELECT liker FROM Likers:liker
-        ORDER BY liker.@latestLike.top().likeTime DESC, getvid(liker) ASC
+        ORDER BY liker.@latestLike.top().likeTime DESC, liker.id ASC
         LIMIT 20;
 
     PRINT Result[

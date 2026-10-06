@@ -31,7 +31,7 @@ CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FO
     Friends =
         SELECT f FROM (Frontier1 UNION Frontier2 UNION Frontier3):f
         WHERE f.firstName == firstName
-        ORDER BY f.@distance ASC, f.lastName ASC, getvid(f) ASC
+        ORDER BY f.@distance ASC, f.lastName ASC, f.id ASC
         LIMIT 20;
 
     Friends =
@@ -48,7 +48,7 @@ CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FO
 
     Result =
         SELECT f FROM Friends:f
-        ORDER BY f.@distance ASC, f.lastName ASC, getvid(f) ASC
+        ORDER BY f.@distance ASC, f.lastName ASC, f.id ASC
         LIMIT 20;
 
     FROM Result[

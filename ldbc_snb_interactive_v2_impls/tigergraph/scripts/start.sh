@@ -11,6 +11,12 @@ cd ..
 if docker container inspect ${TIGERGRAPH_CONTAINER_NAME} > /dev/null 2>&1; then
     docker start ${TIGERGRAPH_CONTAINER_NAME} > /dev/null
 else
+    if [ ! -d "${TIGERGRAPH_CSV_DIR:-}" ]; then
+        echo "TigerGraph CSV directory does not exist. \${TIGERGRAPH_CSV_DIR} is set to: ${TIGERGRAPH_CSV_DIR:-}"
+        echo "Run '. scripts/use-datagen-data-set.sh' or '. scripts/use-sample-data-set.sh' first"
+        exit 1
+    fi
+
     mkdir -p ${TIGERGRAPH_BACKUP_DIR}
     docker run \
         --detach \
@@ -18,11 +24,12 @@ else
         --publish=14240:14240 \
         --ulimit nofile=1000000:1000000 \
         --volume=${TIGERGRAPH_BACKUP_DIR}:${TIGERGRAPH_BACKUP_MOUNT} \
-        --name ${TIGERGRAPH_CONTAINER_NAME} \
-        ${TIGERGRAPH_DOCKER_PLATFORM_FLAG} \
-        ${TIGERGRAPH_IMAGE} \\
         --volume=${TIGERGRAPH_CSV_DIR}:${TIGERGRAPH_CSV_MOUNT}:ro \
         --volume=${TIGERGRAPH_DDL_DIR}:${TIGERGRAPH_DDL_MOUNT}:ro \
+        --volume=${TIGERGRAPH_QUERIES_DIR}:${TIGERGRAPH_QUERIES_MOUNT}:ro \
+        --name ${TIGERGRAPH_CONTAINER_NAME} \
+        ${TIGERGRAPH_DOCKER_PLATFORM_FLAG} \
+        ${TIGERGRAPH_IMAGE}
 fi
 
 echo -n "Waiting for the container to start ."

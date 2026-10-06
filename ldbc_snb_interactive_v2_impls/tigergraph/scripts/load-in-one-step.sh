@@ -8,8 +8,13 @@ cd ..
 
 . scripts/vars.sh
 
-if [ ! -d ${TIGERGRAPH_CSV_DIR} ]; then
-    echo "TigerGraph CSV directory does not exist. \${TIGERGRAPH_CSV_DIR} is set to: ${TIGERGRAPH_CSV_DIR}"
+if [ ! -d "${TIGERGRAPH_CSV_DIR:-}" ]; then
+    echo "TigerGraph CSV directory does not exist. \${TIGERGRAPH_CSV_DIR} is set to: ${TIGERGRAPH_CSV_DIR:-}"
+    exit 1
+fi
+
+if find "${TIGERGRAPH_CSV_DIR}" -type f -name "*.gz" | grep -q .; then
+    echo "Found .gz files in ${TIGERGRAPH_CSV_DIR}. TigerGraph needs uncompressed CSV files."
     exit 1
 fi
 

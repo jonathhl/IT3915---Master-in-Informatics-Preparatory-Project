@@ -8,5 +8,5 @@ cd ..
 
 . scripts/vars.sh
 
-tg_gsql ${TIGERGRAPH_DDL_MOUNT}/load.gsql
-tg_gsql -g ldbc_snb_tigergraph "RUN LOADING JOB load_ldbc_snb"
+run_gsql ${TIGERGRAPH_DDL_MOUNT}/load.gsql
+tg_gsql -g ${TIGERGRAPH_GRAPH_NAME} "RUN LOADING JOB load_ldbc_snb"

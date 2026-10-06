@@ -9,7 +9,7 @@ cd ..
 . scripts/vars.sh
 
 if ! tg_root "[ -n \"\$(ls -A ${TIGERGRAPH_BACKUP_MOUNT})\" ]"; then
-    echo "No backup found in ${TIGERGRAPH_BACKUP_VOLUME}, run scripts/backup-database.sh first" >&2
+    echo "No backup found in ${TIGERGRAPH_BACKUP_DIR}, run scripts/backup-database.sh first" >&2
     exit 1
 fi
 

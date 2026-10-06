@@ -8,6 +8,6 @@ cd ..
 
 . scripts/vars.sh
 
-tg_gsql ${TIGERGRAPH_DDL_MOUNT}/schema-nodes.gsql
-tg_gsql ${TIGERGRAPH_DDL_MOUNT}/schema-edges.gsql
-tg_gsql ${TIGERGRAPH_DDL_MOUNT}/schema-graph.gsql
+run_gsql ${TIGERGRAPH_DDL_MOUNT}/schema-nodes.gsql
+run_gsql ${TIGERGRAPH_DDL_MOUNT}/schema-edges.gsql
+run_gsql ${TIGERGRAPH_DDL_MOUNT}/schema-graph.gsql

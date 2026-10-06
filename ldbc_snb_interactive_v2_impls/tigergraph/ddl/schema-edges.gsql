@@ -1,12 +1,12 @@
-CREATE UNDIRECTED EDGE KNOWS                  (FROM Person, TO Person, creationDate DATETIME);
+CREATE UNDIRECTED EDGE KNOWS                  (FROM Person, TO Person, creationDate INT);
 
-CREATE DIRECTED EDGE HAS_MEMBER               (FROM Forum, TO Person, creationDate DATETIME)
+CREATE DIRECTED EDGE HAS_MEMBER               (FROM Forum, TO Person, creationDate INT)
     WITH REVERSE_EDGE="HAS_MEMBER_REVERSE";
 CREATE DIRECTED EDGE HAS_MODERATOR            (FROM Forum, TO Person)
     WITH REVERSE_EDGE="HAS_MODERATOR_REVERSE";
 CREATE DIRECTED EDGE HAS_CREATOR              (FROM Message, TO Person)
     WITH REVERSE_EDGE="HAS_CREATOR_REVERSE";
-CREATE DIRECTED EDGE LIKES                    (FROM Person, TO Message, creationDate DATETIME)
+CREATE DIRECTED EDGE LIKES                    (FROM Person, TO Message, creationDate INT)
     WITH REVERSE_EDGE="LIKES_REVERSE";
 CREATE DIRECTED EDGE HAS_TAG                  (FROM Message, TO Tag)
     WITH REVERSE_EDGE="HAS_TAG_REVERSE";

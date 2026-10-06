@@ -1,7 +1,7 @@
 CREATE QUERY interactive_update_5(
     VERTEX<Person> personId,
     VERTEX<Forum> forumId,
-    DATETIME creationDate
+    INT creationDate
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
     
     INSERT INTO EDGE HAS_MEMBER VALUES (forumId, personId, creationDate);

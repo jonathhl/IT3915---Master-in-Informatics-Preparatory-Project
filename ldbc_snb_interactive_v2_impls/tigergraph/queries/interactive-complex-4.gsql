@@ -1,7 +1,7 @@
 // Q4. New topics
 // :params { personId: 4398046511333, startDate: 1275350400000, endDate: 1277856000000 }
 //
-CREATE QUERY interactive_complex_4(VERTEX<Person> personId, DATETIME startDate, DATETIME endDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_complex_4(VERTEX<Person> personId, INT startDate, INT endDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
     SumAccum<INT> @postCount;
     SumAccum<INT> @invalidCount;

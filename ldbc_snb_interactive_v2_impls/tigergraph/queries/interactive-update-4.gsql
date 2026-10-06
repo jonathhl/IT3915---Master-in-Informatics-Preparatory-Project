@@ -2,7 +2,7 @@ CREATE QUERY interactive_update_4(
     VERTEX<Person> moderatorPersonId,
     INT forumId,
     STRING forumTitle,
-    DATETIME creationDate,
+    INT creationDate,
     SET<INT> tagIds
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 

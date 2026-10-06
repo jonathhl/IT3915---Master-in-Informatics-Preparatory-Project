@@ -7,12 +7,12 @@ CREATE VERTEX University (PRIMARY_ID id UINT, name STRING, url STRING);
 CREATE VERTEX Company    (PRIMARY_ID id UINT, name STRING, url STRING);
 
 CREATE VERTEX Person (PRIMARY_ID id UINT, firstName STRING, lastName STRING,
-                       gender STRING, birthday DATETIME, creationDate DATETIME,
+                       gender STRING, birthday INT, creationDate INT,
                        locationIP STRING, browserUsed STRING,
                        speaks SET<STRING>, email SET<STRING>);
 
-CREATE VERTEX Forum (PRIMARY_ID id UINT, title STRING, creationDate DATETIME);
+CREATE VERTEX Forum (PRIMARY_ID id UINT, title STRING, creationDate INT);
 
-CREATE VERTEX Message (PRIMARY_ID id UINT, messageType STRING, creationDate DATETIME,
+CREATE VERTEX Message (PRIMARY_ID id UINT, messageType STRING, creationDate INT,
                         locationIP STRING, browserUsed STRING, language STRING,
                         content STRING, length INT, imageFile STRING);

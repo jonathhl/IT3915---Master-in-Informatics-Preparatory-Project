@@ -1,7 +1,7 @@
 CREATE QUERY interactive_update_6(
     VERTEX<Person> person1Id,
     VERTEX<Person> person2Id,
-    DATETIME creationDate
+    INT creationDate
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
     
     INSERT INTO EDGE KNOWS VALUES (person1Id, person2Id, creationDate);

@@ -4,7 +4,7 @@ CREATE QUERY interactive_update_7(
     INT commentId,
     INT replyToPostId,
     INT replyToCommentId,
-    DATETIME creationDate,
+    INT creationDate,
     STRING locationIP,
     STRING browserUsed,
     STRING content,

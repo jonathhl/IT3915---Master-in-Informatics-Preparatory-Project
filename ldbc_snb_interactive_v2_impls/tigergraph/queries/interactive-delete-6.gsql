@@ -1,22 +1,13 @@
 CREATE QUERY interactive_delete_6(VERTEX<Message> postId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+    Thread   = {postId};
+    Frontier = {postId};
 
-    OrAccum<BOOL> @inClosure;
-
-    Post = {postId};
-
-    _ =
-        SELECT p FROM Message:p WHERE p.messageType == "Post" ACCUM m.@inClosure += true;
-
-    WHILE Post.size() > 0 DO
-        Post =
-            SELECT m FROM Message:parent -(<REPLY_OF_REVERSE:e)- Message:m
-            WHERE m.@inClosure == false
-            ACCUM m.@inClosure += true;
+    // Walk down the reply tree: REPLY_OF_REVERSE points from a message to its replies
+    WHILE Frontier.size() > 0 DO
+        Frontier = SELECT m FROM Frontier:parent -(REPLY_OF_REVERSE>:e)- Message:m;
+        Thread = Thread UNION Frontier;
     END;
 
-    Messages =
-        SELECT m FROM Message:m WHERE m.@inClosure == true;
-
-    // DEL 6: Remove post thread
-    DELETE m FROM Messages:m
+    // DEL 6: Remove post thread (deleting a vertex also deletes its edges)
+    DELETE m FROM Thread:m;
 }

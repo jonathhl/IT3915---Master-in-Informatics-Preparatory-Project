@@ -51,7 +51,6 @@ CREATE LOADING JOB load_vertices FOR GRAPH ldbc_snb_tigergraph {
 
     // Comment: creationDate|id|locationIP|browserUsed|content|length
     LOAD f_comment TO VERTEX Message
-    LOAD f_comment TO VERTEX Message
         VALUES ($"id", "Comment", $"creationDate", $"locationIP", $"browserUsed", "",
                 $"content", $"length", "")
         USING SEPARATOR="|", QUOTE="double", USER_DEFINED_HEADER="h_comment";

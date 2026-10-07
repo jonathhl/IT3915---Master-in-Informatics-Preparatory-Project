@@ -118,6 +118,17 @@ ${DATAGEN_COMMAND} \
     --format-options header=false,quoteAll=true,compression=gzip
 
 
+echo "==================== Generate data for TigerGraph =================="
+# TigerGraph cannot load gzip-compressed files, so it gets an uncompressed copy of the Cypher data set
+cd ${LDBC_SNB_DATAGEN_DIR}
+TIGERGRAPH_CSV_DIR=out-sf${SF}/graphs/csv/bi/composite-projected-fk-uncompressed
+rm -rf ${TIGERGRAPH_CSV_DIR}
+cp -r out-sf${SF}/graphs/csv/bi/composite-projected-fk ${TIGERGRAPH_CSV_DIR}
+find ${TIGERGRAPH_CSV_DIR} -type f -name "*.csv.gz" -exec gunzip {} +
+# Spark's checksum files no longer match the decompressed files
+find ${TIGERGRAPH_CSV_DIR} -type f -name ".*.crc" -delete
+
+
 echo "==================== Generate data for Postgres =================="
 cd ${LDBC_SNB_DATAGEN_DIR}
 if ${USE_DATAGEN_DOCKER} && [ -d out-sf${SF} ] && [ ${OSTYPE} != "darwin"* ]; then

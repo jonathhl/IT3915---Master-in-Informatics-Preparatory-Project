@@ -2,41 +2,101 @@
 //
 // :params { person1Id: 14, person2Id: 27 }
 //
-// As the implementation of this query in Cypher uses the Neo4j Graph Data Science library,
-// this query uses the equivalent GSQL library "GSQL Graph Data Science Library"
+// Cheapest path between two persons over KNOWS edges. The weight of a KNOWS edge between pA and pB is
+// max(round(40 - sqrt(n)), 1), where n is the number of direct replies between their messages (both directions).
+// The weights are computed during the search, only for the persons the search reaches.
 //
-// NOTE: This query must be tested. For now, it is completely AI-generated as an equivalent to
-// interactive-complex-14. This query most likely will need adjusting after tests have been run on actual data
-ALTER EDGE KNOWS ADD ATTRIBUTE (weight INT DEFAULT 1);
+CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> person2Id) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-CREATE QUERY update_knows_weights() FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+    TYPEDEF TUPLE<FLOAT dist, INT parentId, INT hops> Candidate_Tuple;
+    TYPEDEF TUPLE<INT position, INT personId> Step_Tuple;
 
-  MapAccum<VERTEX<Person>, INT> @interactionCount;
+    // Interactions with each other person, counted the first time a person is expanded
+    MapAccum<VERTEX<Person>, SumAccum<INT>> @interactions;
+    OrAccum<BOOL>                           @interactionsCounted;
 
-  TYPEDEF TUPLE<VERTEX<Person> a, VERTEX<Person> b, INT n> Interaction_Tuple;
-  ListAccum<Interaction_Tuple> @@weights;
+    // Best path found so far to each person
+    OrAccum<BOOL>    @reached;
+    SumAccum<FLOAT>  @dist;
+    SumAccum<INT>    @hops;
+    SumAccum<INT>    @parentId;
+    OrAccum<BOOL>    @improved;
+    HeapAccum<Candidate_Tuple>(1, dist ASC, parentId ASC) @candidate;
 
-  _ = SELECT pB
-      FROM Person:pA -(HAS_CREATOR_REVERSE>:e)- Message:m1 -(REPLY_OF>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:pB
-      WHERE pA != pB
-      ACCUM pA.@interactionCount += (pB -> 1);
+    OrAccum<BOOL>    @@targetReached;
+    MinAccum<FLOAT>  @@targetDist;
 
-  _ = SELECT pB
-      FROM Person:pA -(HAS_CREATOR_REVERSE>:e)- Message:m1 -(REPLY_OF_REVERSE>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:pB
-      WHERE pA != pB
-      ACCUM pA.@interactionCount += (pB -> 1);
+    // Path from person1 to person2, rebuilt from the parent ids
+    HeapAccum<Step_Tuple>(1000, position ASC) @@steps;
+    ListAccum<INT>   @@personIdsInPath;
+    SumAccum<FLOAT>  @@pathWeight;
 
-  _ = SELECT pB
-      FROM Person:pA -(KNOWS:e)- Person:pB
-      ACCUM @@weights += Interaction_Tuple(pA, pB, pA.@interactionCount.get(pB));
+    Start = {person1Id};
+    Start = SELECT s FROM Start:s
+            POST-ACCUM s.@reached = true, s.@dist = 0, s.@hops = 0, s.@parentId = -1;
 
-  FOREACH t IN @@weights DO
-      INT rounded = round(40.0 - sqrt(t.n));
-      INT w = (rounded > 1) ? rounded : 1;
-      INSERT INTO EDGE KNOWS VALUES (t.a, t.b, w);
-  END;
+    // Shortest path search over positive weights: expand the persons whose distance improved,
+    // until nothing improves (or nothing can beat the best path to person2 found so far)
+    Frontier = Start;
+    WHILE Frontier.size() > 0 DO
+
+        ToCount = SELECT p FROM Frontier:p
+                  WHERE p.@interactionsCounted == false
+                  POST-ACCUM p.@interactionsCounted = true;
+
+        // p's message replies to c's message
+        _ = SELECT c FROM ToCount:p -(HAS_CREATOR_REVERSE>:e1)- Message:m1 -(REPLY_OF>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:c
+            ACCUM p.@interactions += (c -> 1);
+
+        // c's message replies to p's message
+        _ = SELECT c FROM ToCount:p -(HAS_CREATOR_REVERSE>:e1)- Message:m1 -(REPLY_OF_REVERSE>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:c
+            ACCUM p.@interactions += (c -> 1);
+
+        Frontier =
+            SELECT c FROM Frontier:p -(KNOWS:e)- Person:c
+            WHERE @@targetReached == false OR p.@dist < @@targetDist
+            ACCUM c.@candidate += Candidate_Tuple(
+                      p.@dist + CASE WHEN round(40 - sqrt(p.@interactions.get(c))) > 1
+                                     THEN round(40 - sqrt(p.@interactions.get(c)))
+                                     ELSE 1 END,
+                      p.id,
+                      p.@hops + 1)
+            POST-ACCUM
+                c.@improved = false,
+                IF c.@reached == false OR c.@candidate.top().dist < c.@dist THEN
+                    c.@reached  = true,
+                    c.@dist     = c.@candidate.top().dist,
+                    c.@parentId = c.@candidate.top().parentId,
+                    c.@hops     = c.@candidate.top().hops,
+                    c.@improved = true
+                END,
+                c.@candidate.clear()
+            HAVING c.@improved == true;
+
+        _ = SELECT t FROM Frontier:t
+            WHERE t == person2Id
+            POST-ACCUM @@targetReached += true, @@targetDist += t.@dist;
+    END;
+
+    // Walk back from person2 to person1 along the parent ids
+    Target  = {person2Id};
+    Reached = SELECT t FROM Target:t
+              WHERE t.@reached == true
+              POST-ACCUM @@steps += Step_Tuple(t.@hops, t.id), @@pathWeight += t.@dist;
+
+    Current = Reached;
+    WHILE Current.size() > 0 DO
+        Current = SELECT p FROM Current:c -(KNOWS:e)- Person:p
+                  WHERE p.id == c.@parentId
+                  POST-ACCUM @@steps += Step_Tuple(p.@hops, p.id);
+    END;
+
+    FOREACH step IN @@steps DO
+        @@personIdsInPath += step.personId;
+    END;
+
+    // No path: print nothing, so the driver gets an empty result (as in the Cypher implementation)
+    IF Reached.size() > 0 THEN
+        PRINT @@personIdsInPath AS personIdsInPath, @@pathWeight AS pathWeight;
+    END;
 }
-
-INSTALL QUERY tg_shortest_ss_pos_wt;
-
-RUN QUERY tg_shortest_ss_pos_wt(v_start = person1Id, wt_attr = "weight", max_hops = 100, top_k = 1, display_edges = TRUE)

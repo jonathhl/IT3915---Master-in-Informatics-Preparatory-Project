@@ -39,6 +39,7 @@ public class TigerGraphDbConnectionState<TDbQueryStore extends QueryStore> exten
         final String password = properties.get( "password" );
         final String graph = properties.get( "graph" );
 
+        // Remove JDBC prefix and trailing slash if present
         if ( endpoint.startsWith( "jdbc:tg:" ) )
         {
             endpoint = endpoint.substring( "jdbc:tg:".length() );
@@ -47,6 +48,7 @@ public class TigerGraphDbConnectionState<TDbQueryStore extends QueryStore> exten
         {
             endpoint = endpoint.substring( 0, endpoint.length() - 1 );
         }
+
         queryEndpoint = endpoint + "/restpp/query/" + graph + "/";
 
         if ( username != null && !username.isEmpty() )

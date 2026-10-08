@@ -141,7 +141,6 @@ public class TigerGraphDb extends BaseDb<TigerGraphQueryStore>
                 asString( row, "personLastName" ),
                 asLong( row, "xCount" ),
                 asLong( row, "yCount" ),
-                // printed as xyCount (like the Cypher implementation), as COUNT is a GSQL keyword
                 asLong( row, "xyCount" ) );
     }
 
@@ -276,7 +275,10 @@ public class TigerGraphDb extends BaseDb<TigerGraphQueryStore>
         @Override
         public LdbcQuery4Result toResult( Map<String, Object> row ) throws ParseException
         {
-            return new LdbcQuery4Result( asString( row, "tagName" ), asInt( row, "postCount" ) );
+            return new LdbcQuery4Result(
+                asString( row, "tagName" ),
+                asInt( row, "postCount" )
+            );
         }
     }
 
@@ -295,7 +297,10 @@ public class TigerGraphDb extends BaseDb<TigerGraphQueryStore>
         @Override
         public LdbcQuery5Result toResult( Map<String, Object> row ) throws ParseException
         {
-            return new LdbcQuery5Result( asString( row, "forumTitle" ), asInt( row, "postCount" ) );
+            return new LdbcQuery5Result(
+                asString( row, "forumTitle" ),
+                asInt( row, "postCount" )
+            );
         }
     }
 
@@ -314,7 +319,10 @@ public class TigerGraphDb extends BaseDb<TigerGraphQueryStore>
         @Override
         public LdbcQuery6Result toResult( Map<String, Object> row ) throws ParseException
         {
-            return new LdbcQuery6Result( asString( row, "tagName" ), asInt( row, "postCount" ) );
+            return new LdbcQuery6Result(
+                asString( row, "tagName" ),
+                asInt( row, "postCount" )
+         );
         }
     }
 

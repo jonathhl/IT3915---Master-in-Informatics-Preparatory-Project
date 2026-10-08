@@ -51,6 +51,7 @@ public class TigerGraphQueryStore extends QueryStore
         return new ImmutableMap.Builder<String, Object>()
         .put("personId", operation.getPersonIdQ2() )
         .put("maxDate", operation.getMaxDate().getTime() )
+        .put("limit", operation.getLimit() )
         .build();
     }
 
@@ -63,6 +64,7 @@ public class TigerGraphQueryStore extends QueryStore
         .put( "countryYName", operation.getCountryYName() )
         .put( "startDate", operation.getStartDate().getTime() )
         .put( "endDate", endDate.getTime() )
+        .put("limit", operation.getLimit() )
         .build();
     }
 
@@ -75,6 +77,7 @@ public class TigerGraphQueryStore extends QueryStore
         .put( "countryYName", operation.getCountryYName() )
         .put( "startDate", operation.getStartDate().getTime() )
         .put( "endDate", endDate.getTime() )
+        .put("limit", operation.getLimit() )
         .build();
     }
 
@@ -85,6 +88,7 @@ public class TigerGraphQueryStore extends QueryStore
         .put("personId", operation.getPersonIdQ4())
         .put("startDate", operation.getStartDate().getTime())
         .put( "endDate", endDate.getTime() )
+        .put("limit", operation.getLimit() )
         .build();
     }
 
@@ -93,6 +97,7 @@ public class TigerGraphQueryStore extends QueryStore
         return new ImmutableMap.Builder<String, Object>()
         .put("personId", operation.getPersonIdQ5())
         .put("minDate", operation.getMinDate().getTime() )
+        .put("limit", operation.getLimit() )
         .build();
     }
 
@@ -123,6 +128,7 @@ public class TigerGraphQueryStore extends QueryStore
         return new ImmutableMap.Builder<String, Object>()
         .put("personId", operation.getPersonIdQ9())
         .put("maxDate", operation.getMaxDate().getTime())
+        .put("limit", operation.getLimit())
         .build();
     }
 

@@ -8,17 +8,15 @@ CREATE QUERY interactive_short_1(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tig
 
     Start = {personId};
 
-    _ =
-        SELECT city FROM Start:p -(PERSON_IS_LOCATED_IN>:e)- City:city
-        ACCUM n.@cityId += city.id;
-
-    Result = SELECT p FROM Start:p;
+    Result =
+        SELECT p FROM Start:p -(PERSON_IS_LOCATED_IN>:e)- City:city
+        ACCUM p.@cityId += city.id;
 
     PRINT Result[
         Result.firstName            AS firstName,
         Result.lastName             AS lastName,
         Result.birthday             AS birthday,
-        Result.locationIP           AS locationIP,
+        Result.locationIP           AS locationIp,
         Result.browserUsed          AS browserUsed,
         Result.@cityId              AS cityId,
         Result.gender               AS gender,

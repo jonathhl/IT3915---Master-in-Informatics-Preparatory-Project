@@ -1,4 +1,4 @@
-CREATE QUERY interactive_update_6(
+CREATE QUERY interactive_update_8(
     VERTEX<Person> person1Id,
     VERTEX<Person> person2Id,
     INT creationDate

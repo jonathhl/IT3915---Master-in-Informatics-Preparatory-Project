@@ -5,16 +5,19 @@ CREATE QUERY interactive_complex_4(VERTEX<Person> personId, INT startDate, INT e
 
     SumAccum<INT> @postCount;
     SumAccum<INT> @invalidCount;
-    
+
     Start = {personId};
 
-    Friends = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Friends = SELECT f FROM Start:s -(KNOWS:e)- Person:f;
+
+    Posts =
+        SELECT p FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:p
+        WHERE p.messageType == "Post";
 
     Tags =
-        SELECT t FROM Friends:s -(<HAS_CREATOR_REVERSE:e)- Message:p -(HAS_TAG>:e2)- Tag:t
-        WHERE p.messageType == "Post"
-        ACCUM t.@postCount += (p.creationDate >= startDate AND p.creationDate < endDate) ? 1 : 0,
-              t.invalidCount += (p.creationDate < startDate) ? 1 : 0;
+        SELECT t FROM Posts:p -(HAS_TAG>:e)- Tag:t
+        ACCUM t.@postCount += CASE WHEN p.creationDate >= startDate AND p.creationDate < endDate THEN 1 ELSE 0 END,
+              t.@invalidCount += CASE WHEN p.creationDate < startDate THEN 1 ELSE 0 END;
 
     Result =
         SELECT t FROM Tags:t

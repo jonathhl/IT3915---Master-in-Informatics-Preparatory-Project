@@ -7,7 +7,7 @@ CREATE QUERY interactive_short_5(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_t
     MessageData = {messageId};
 
     Result =
-        SELECT p FROM MessageData:m -(HAS_CREATOR>:e)- Person:p
+        SELECT p FROM MessageData:m -(HAS_CREATOR>:e)- Person:p;
 
     PRINT Result[
         Result.id           AS personId,

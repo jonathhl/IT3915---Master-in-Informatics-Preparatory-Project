@@ -1,8 +1,7 @@
-CREATE QUERY interactive_delete_3(VERTEX<Person> personId, VERTEX<Message> commentId) FOR GRAPH ldbc_snb_tigergraph SYNTAX v2 {
+CREATE QUERY interactive_delete_3(VERTEX<Person> personId, VERTEX<Message> commentId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    Person = {personId};
-    Comment = {commentId};
+    PersonSet = {personId};
 
     // DEL 3: Remove comment like
-    DELETE e FROM Person:p -(LIKES>:e)- Message:m WHERE m.messageType == "Comment";
+    DELETE e FROM PersonSet:p -(LIKES>:e)- Message:m WHERE m == commentId;
 }

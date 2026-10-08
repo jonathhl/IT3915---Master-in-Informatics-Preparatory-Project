@@ -4,12 +4,10 @@
 //
 CREATE QUERY interactive_short_4(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    MessageData = {messageId};
-
-    Result = SELECT m FROM MessageData:m;
+    Result = {messageId};
 
     PRINT Result[
-        Result.creationDate                        AS messageCreationDate,
-        COALESCE(Result.content, Result.imageFile) AS messageContent
+        Result.creationDate                                                          AS messageCreationDate,
+        CASE WHEN Result.content != "" THEN Result.content ELSE Result.imageFile END AS messageContent
     ];
 }

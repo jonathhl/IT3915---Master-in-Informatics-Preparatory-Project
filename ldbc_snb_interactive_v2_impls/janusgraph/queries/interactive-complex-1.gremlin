@@ -1,0 +1,51 @@
+// Q1. Transitive friends with certain name
+/*
+bindings: [ personId: 4398046511333, firstName: "Jose" ]
+*/
+g.withSack(0).
+  V().has('Person', 'ldbcId', personId).
+  // walk KNOWS edges up to 3 hops, counting the hops in the sack
+  repeat(both('KNOWS').simplePath().sack(sum).by(constant(1))).
+    emit().
+    times(3).
+  has('firstName', firstName).
+  // shortest distance per friend
+  group().
+    by().
+    by(sack().min()).
+  unfold().
+  project('friend', 'distance').
+    by(select(keys)).
+    by(select(values)).
+  order().
+    by(select('distance'), asc).
+    by(select('friend').values('lastName'), asc).
+    by(select('friend').values('ldbcId'), asc).
+  limit(20).
+  project('friendId', 'friendLastName', 'distanceFromPerson', 'friendBirthday',
+          'friendCreationDate', 'friendGender', 'friendBrowserUsed', 'friendLocationIp',
+          'friendEmails', 'friendLanguages', 'friendCityName',
+          'friendUniversities', 'friendCompanies').
+    by(select('friend').values('ldbcId')).
+    by(select('friend').values('lastName')).
+    by(select('distance')).
+    by(select('friend').values('birthday')).
+    by(select('friend').values('creationDate')).
+    by(select('friend').values('gender')).
+    by(select('friend').values('browserUsed')).
+    by(select('friend').values('locationIP')).
+    by(select('friend').values('email').fold()).
+    by(select('friend').values('speaks').fold()).
+    by(select('friend').out('IS_LOCATED_IN').hasLabel('City').values('name')).
+    by(select('friend').outE('STUDY_AT').
+         project('universityName', 'classYear', 'cityName').
+           by(inV().values('name')).
+           by(values('classYear')).
+           by(inV().out('IS_LOCATED_IN').values('name')).
+         fold()).
+    by(select('friend').outE('WORK_AT').
+         project('companyName', 'workFrom', 'countryName').
+           by(inV().values('name')).
+           by(values('workFrom')).
+           by(inV().out('IS_LOCATED_IN').values('name')).
+         fold())

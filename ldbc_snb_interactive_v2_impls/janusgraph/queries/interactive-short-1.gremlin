@@ -1,0 +1,14 @@
+// IS1. Profile of a person
+/*
+bindings: [ personId: 10995116277794 ]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  project('firstName', 'lastName', 'birthday', 'locationIP', 'browserUsed', 'cityId', 'gender', 'creationDate').
+    by('firstName').
+    by('lastName').
+    by('birthday').
+    by('locationIP').
+    by('browserUsed').
+    by(out('IS_LOCATED_IN').values('ldbcId')).
+    by('gender').
+    by('creationDate')

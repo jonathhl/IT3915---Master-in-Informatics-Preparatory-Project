@@ -1,0 +1,5 @@
+// DEL 5: Remove forum membership
+g.V().has('Forum', 'ldbcId', forumId).
+  outE('HAS_MEMBER').
+  where(inV().has('Person', 'ldbcId', personId)).
+  drop()

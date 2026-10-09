@@ -2,21 +2,33 @@
 /*
 bindings: [ personId: 4398046511333, firstName: "Jose" ]
 */
-g.withSack(0).
-  V().has('Person', 'ldbcId', personId).
-  // walk KNOWS edges up to 3 hops, counting the hops in the sack
-  repeat(both('KNOWS').simplePath().sack(sum).by(constant(1))).
-    emit().
-    times(3).
-  has('firstName', firstName).
-  // shortest distance per friend
-  group().
-    by().
-    by(sack().min()).
-  unfold().
+// Breadth-first search over KNOWS, one level at a time, up to 3 levels (Cypher: shortestPath *1..3).
+// The visited set makes sure every person is expanded only once, so the first level a person is
+// found on is their shortest distance.
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) {
+    return []
+}
+
+def distance = [:]   // vertex id -> distance, only for persons with the given first name
+def visited = [start.id()] as Set
+def frontier = [start.id()]
+for (depth in 1..3) {
+    // neighbours of the current level that have not been seen before
+    frontier = g.V(frontier).both('KNOWS').id().dedup().toList().findAll { visited.add(it) }
+    if (frontier.isEmpty()) {
+        break    // also needed because g.V([]) would return every vertex
+    }
+    g.V(frontier).has('firstName', firstName).id().each { distance[it] = depth }
+}
+if (distance.isEmpty()) {
+    return []
+}
+
+g.V(distance.keySet().toList()).
   project('friend', 'distance').
-    by(select(keys)).
-    by(select(values)).
+    by().
+    by(map { distance[it.get().id()] }).
   order().
     by(select('distance'), asc).
     by(select('friend').values('lastName'), asc).

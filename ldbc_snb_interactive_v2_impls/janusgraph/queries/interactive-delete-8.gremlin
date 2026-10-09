@@ -1,0 +1,6 @@
+// DEL 8: Remove friendship
+// KNOWS edges have a direction in JanusGraph, so look in both directions
+g.V().has('Person', 'ldbcId', person1Id).
+  bothE('KNOWS').
+  where(otherV().has('Person', 'ldbcId', person2Id)).
+  drop()

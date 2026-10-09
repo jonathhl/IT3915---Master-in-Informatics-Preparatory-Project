@@ -1,0 +1,34 @@
+// Q10. Friend recommendation
+/*
+bindings: [ personId: 4398046511333, month: 5 ]
+*/
+g.V().has('Person', 'ldbcId', personId).as('person').
+  // remember the person's interests and direct friends
+  sideEffect(out('HAS_INTEREST').aggregate('interests')).
+  sideEffect(both('KNOWS').aggregate('friends')).
+  // friends of friends that are not the person and not already a friend
+  both('KNOWS').both('KNOWS').
+  where(neq('person')).
+  where(without('friends')).
+  dedup().
+  // birthday between the 21st of the given month and the 21st of the next month (UTC, as in Cypher)
+  filter {
+    def birthday = java.time.Instant.ofEpochMilli(it.get().value('birthday')).atZone(java.time.ZoneOffset.UTC)
+    (birthday.monthValue == month && birthday.dayOfMonth >= 21) ||
+    (birthday.monthValue == (month % 12) + 1 && birthday.dayOfMonth < 22)
+  }.
+  project('personId', 'personFirstName', 'personLastName', 'commonInterestScore', 'personGender', 'personCityName').
+    by('ldbcId').
+    by('firstName').
+    by('lastName').
+    // score = posts with a tag the person is interested in - the other posts
+    by(project('postCount', 'commonPostCount').
+         by(__.in('HAS_CREATOR').hasLabel('Post').count()).
+         by(__.in('HAS_CREATOR').hasLabel('Post').where(out('HAS_TAG').where(within('interests'))).count()).
+       math('commonPostCount - (postCount - commonPostCount)')).
+    by('gender').
+    by(out('IS_LOCATED_IN').values('name')).
+  order().
+    by(select('commonInterestScore'), desc).
+    by(select('personId'), asc).
+  limit(10)

@@ -1,0 +1,30 @@
+// IS7. Replies of a message
+/*
+bindings: [ messageId: 206158432794 ]
+*/
+// a message is either a Post or a Comment: look it up with the Post index first, then the Comment index
+def message = g.V().has('Post', 'ldbcId', messageId).tryNext().orElseGet {
+    g.V().has('Comment', 'ldbcId', messageId).tryNext().orElse(null)
+}
+if (message == null) {
+    return []
+}
+
+def author = g.V(message).out('HAS_CREATOR').next()
+
+g.V(message).
+  in('REPLY_OF').as('comment').
+  out('HAS_CREATOR').
+  project('commentId', 'commentContent', 'commentCreationDate', 'replyAuthorId',
+          'replyAuthorFirstName', 'replyAuthorLastName', 'replyAuthorKnowsOriginalMessageAuthor').
+    by(select('comment').values('ldbcId')).
+    by(select('comment').values('content')).
+    by(select('comment').values('creationDate')).
+    by('ldbcId').
+    by('firstName').
+    by('lastName').
+    // true if the reply author knows the author of the original message
+    by(choose(both('KNOWS').is(author), constant(true), constant(false))).
+  order().
+    by(select('commentCreationDate'), desc).
+    by(select('replyAuthorId'), asc)

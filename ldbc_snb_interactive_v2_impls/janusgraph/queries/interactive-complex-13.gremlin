@@ -1,0 +1,25 @@
+// Q13. Single shortest path
+/*
+bindings: [ person1Id: 8796093022390, person2Id: 8796093022357 ]
+*/
+// Gremlin has no shortestPath(), so this is a breadth-first search over KNOWS, one level at a time.
+// The visited set makes sure every person is expanded only once.
+def source = g.V().has('Person', 'ldbcId', person1Id).tryNext().orElse(null)
+def target = g.V().has('Person', 'ldbcId', person2Id).tryNext().orElse(null)
+if (source == null || target == null) {
+    return [[shortestPathLength: -1]]
+}
+
+def visited = [source.id()] as Set
+def frontier = [source.id()]
+def depth = 0
+while (!frontier.isEmpty()) {
+    if (frontier.contains(target.id())) {
+        return [[shortestPathLength: depth]]
+    }
+    depth++
+    // neighbours of the current level that have not been seen before
+    frontier = g.V(frontier).both('KNOWS').id().dedup().toList().findAll { visited.add(it) }
+}
+// no path
+return [[shortestPathLength: -1]]

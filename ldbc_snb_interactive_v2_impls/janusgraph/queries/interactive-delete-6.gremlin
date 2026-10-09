@@ -1,0 +1,6 @@
+// DEL 6: Remove post thread
+// emit() before repeat() includes the post itself, then all replies are followed recursively
+g.V().has('Post', 'ldbcId', postId).
+  emit().repeat(__.in('REPLY_OF')).
+  barrier().
+  drop()

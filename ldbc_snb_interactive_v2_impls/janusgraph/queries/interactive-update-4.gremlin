@@ -1,0 +1,13 @@
+// INS4. Add forum
+def moderator = g.V().has('Person', 'ldbcId', moderatorPersonId).next()
+def forum = g.addV('Forum').
+  property('ldbcId', forumId).
+  property('title', forumTitle).
+  property('creationDate', creationDate).
+  next()
+
+g.addE('HAS_MODERATOR').from(forum).to(moderator).property('creationDate', creationDate).iterate()
+tagIds.each { tagId ->
+    def tag = g.V().has('Tag', 'ldbcId', tagId).next()
+    g.addE('HAS_TAG').from(forum).to(tag).property('creationDate', creationDate).iterate()
+}

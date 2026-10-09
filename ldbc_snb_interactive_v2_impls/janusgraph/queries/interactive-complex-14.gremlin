@@ -1,0 +1,63 @@
+// Q14. Trusted connection paths
+/*
+bindings: [ person1Id: 14, person2Id: 27 ]
+*/
+// The Cypher version uses Dijkstra from the Neo4j Graph Data Science library. Here it is written out
+// in Groovy. The weight of a KNOWS edge between persons a and b is
+//   max(round(40 - sqrt(interactions)), 1)
+// where interactions = number of messages of one of them that reply to a message of the other.
+// Weights are only computed for the persons the search actually settles.
+def source = g.V().has('Person', 'ldbcId', person1Id).tryNext().orElse(null)
+def target = g.V().has('Person', 'ldbcId', person2Id).tryNext().orElse(null)
+if (source == null || target == null) {
+    return []
+}
+
+// number of interactions between person v and every other person, in one pass over v's messages:
+// v's messages that reply to someone (out) and the replies to v's messages (in)
+def interactionsOf = { v ->
+    g.V(v).in('HAS_CREATOR').
+      union(out('REPLY_OF'), __.in('REPLY_OF')).
+      out('HAS_CREATOR').
+      groupCount().by(id()).
+      next()
+}
+def weight = { long interactions ->
+    Math.max(Math.round(40 - Math.sqrt(interactions)), 1L)
+}
+
+def dist = [(source.id()): 0L]
+def previous = [:]
+def done = [] as Set
+def queue = new PriorityQueue<List>(11, { x, y -> x[0] <=> y[0] } as Comparator)
+queue.add([0L, source.id()])
+while (!queue.isEmpty()) {
+    def (d, v) = queue.poll()
+    if (!done.add(v)) continue       // already settled with a shorter distance
+    if (v == target.id()) break
+    def interactions = interactionsOf(v)
+    for (u in g.V(v).both('KNOWS').id().toList()) {
+        if (done.contains(u)) continue
+        def newDist = d + weight(interactions[u] ?: 0L)
+        if (!dist.containsKey(u) || newDist < dist[u]) {
+            dist[u] = newDist
+            previous[u] = v
+            queue.add([newDist, u])
+        }
+    }
+}
+
+// no path: empty result, like the Cypher query
+if (!dist.containsKey(target.id())) {
+    return []
+}
+
+// walk back from the target to build the path
+def path = []
+def current = target.id()
+while (current != null) {
+    path.add(0, current)
+    current = previous[current]
+}
+def personIds = path.collect { g.V(it).values('ldbcId').next() }
+return [[personIdsInPath: personIds, pathWeight: dist[target.id()]]]

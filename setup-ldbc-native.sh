@@ -18,8 +18,9 @@ LOCAL_OPT="$HOME/.local/opt"
 mkdir -p "$LOCAL_OPT"
 
 echo "==== 1. Check required system tools (no sudo available — these must already be installed) ===="
-# Mirrors the apt packages installed by setup-ldbc-container.sh. openjdk-11-jdk, openjdk-17-jdk
-# and maven are left out: this script installs those itself as tarballs under $HOME (steps 3-4).
+# Mirrors the apt packages installed by setup-ldbc-container.sh. openjdk-11-jdk and openjdk-17-jdk
+# are left out: this script installs those itself under $HOME (step 3). Maven is checked in step 4,
+# which uses an installed Maven if there is one and otherwise installs it under $HOME.
 missing=()
 
 for entry in \
@@ -89,11 +90,25 @@ curl -Ls "$(jdk_url 17 "$JDK17_VERSION")" | tar xz -C "$LOCAL_OPT/jdk17" --strip
 export JAVA11_HOME="$LOCAL_OPT/jdk11"
 export JAVA17_HOME="$LOCAL_OPT/jdk17"
 
-echo "==== 4. Maven (official tarball, no sudo) ===="
+echo "==== 4. Maven (use an installed one if present, otherwise official tarball, no sudo) ===="
 MAVEN_VERSION=3.9.9
-curl -Ls "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
-  | tar xz -C "$LOCAL_OPT"
-export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
+if command -v mvn >/dev/null 2>&1; then
+  echo "Using the Maven already installed at $(command -v mvn)"
+else
+  echo "No Maven found — installing ${MAVEN_VERSION} under \$HOME"
+  # archive.apache.org keeps every release; dlcdn.apache.org drops older versions once newer ones are out
+  curl -fLs "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
+    | tar xz -C "$LOCAL_OPT"
+  export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
+fi
+
+# Maven runs on Java, so check it with the JDK this script just installed
+if ! JAVA_HOME="$JAVA17_HOME" mvn -version >/dev/null 2>&1; then
+  echo "ERROR: Maven is not working ('mvn -version' failed). Check the download above, or install Maven"
+  echo "(apt package: maven) and re-run this script."
+  exit 1
+fi
+JAVA_HOME="$JAVA17_HOME" mvn -version | head -1
 
 echo "==== 5. Java 11 as default for this session (Spark/Datagen needs 11, not 17) ===="
 export JAVA_HOME="$JAVA11_HOME"

@@ -5,7 +5,8 @@
 #
 # Java 11, Java 17, Maven, and sbt are fetched as official tarballs and
 # installed entirely under $HOME (no package manager, no sudo). Everything
-# else (python3, git, curl, unzip, a C/C++ toolchain, cmake, pandas, file)
+# else (the apt packages from setup-ldbc-container.sh: python3, python3-pip,
+# python3-venv, git, curl, unzip, build-essential, cmake, file — plus pandas)
 # must already be present on the machine — this script only checks for them.
 set -eu
 
@@ -17,13 +18,42 @@ LOCAL_OPT="$HOME/.local/opt"
 mkdir -p "$LOCAL_OPT"
 
 echo "==== 1. Check required system tools (no sudo available — these must already be installed) ===="
+# Mirrors the apt packages installed by setup-ldbc-container.sh. openjdk-11-jdk, openjdk-17-jdk
+# and maven are left out: this script installs those itself as tarballs under $HOME (steps 3-4).
 missing=()
-for cmd in python3 git curl unzip gcc make cmake file; do
-  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+
+# "command:apt package" pairs, so the report says what an admin needs to install
+for entry in \
+    python3:python3 \
+    git:git \
+    curl:curl \
+    unzip:unzip \
+    gcc:build-essential \
+    g++:build-essential \
+    make:build-essential \
+    cmake:cmake \
+    file:file \
+    tar:tar; do
+  cmd="${entry%%:*}"
+  package="${entry#*:}"
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd (apt package: $package)")
 done
-python3 -m venv --help >/dev/null 2>&1 || missing+=("python3-venv (python3 -m venv)")
-python3 -m pip --version >/dev/null 2>&1 || missing+=("python3-pip")
-python3 -c "import pandas" >/dev/null 2>&1 || missing+=("python3 pandas module")
+
+# build-essential also provides the C library headers; checking for gcc alone does not cover them
+if command -v gcc >/dev/null 2>&1; then
+  echo 'int main(void) { return 0; }' | gcc -x c - -o /dev/null >/dev/null 2>&1 \
+    || missing+=("working C compiler with libc headers (apt package: build-essential)")
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  python3 -m pip --version >/dev/null 2>&1 || missing+=("pip for python3 (apt package: python3-pip)")
+  # 'python3 -m venv --help' succeeds even when ensurepip is missing, so actually create a venv
+  VENV_CHECK_DIR="$(mktemp -d)"
+  python3 -m venv "$VENV_CHECK_DIR/venv" >/dev/null 2>&1 \
+    || missing+=("venv for python3 (apt package: python3-venv)")
+  rm -rf "$VENV_CHECK_DIR"
+  python3 -c "import pandas" >/dev/null 2>&1 || missing+=("python3 pandas module (apt package: python3-pandas)")
+fi
 
 if [ "${#missing[@]}" -ne 0 ]; then
   echo "Missing required tools that this script cannot install without sudo:"

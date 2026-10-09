@@ -22,7 +22,6 @@ echo "==== 1. Check required system tools (no sudo available — these must alre
 # and maven are left out: this script installs those itself as tarballs under $HOME (steps 3-4).
 missing=()
 
-# "command:apt package" pairs, so the report says what an admin needs to install
 for entry in \
     python3:python3 \
     git:git \
@@ -39,7 +38,6 @@ for entry in \
   command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd (apt package: $package)")
 done
 
-# build-essential also provides the C library headers; checking for gcc alone does not cover them
 if command -v gcc >/dev/null 2>&1; then
   echo 'int main(void) { return 0; }' | gcc -x c - -o /dev/null >/dev/null 2>&1 \
     || missing+=("working C compiler with libc headers (apt package: build-essential)")

@@ -5,7 +5,8 @@
 #
 # Java 11, Java 17, Maven, and sbt are fetched as official tarballs and
 # installed entirely under $HOME (no package manager, no sudo). Everything
-# else (python3, git, curl, unzip, a C/C++ toolchain, cmake, pandas, file)
+# else (the apt packages from setup-ldbc-container.sh: python3, python3-pip,
+# python3-venv, git, curl, unzip, build-essential, cmake, file — plus pandas)
 # must already be present on the machine — this script only checks for them.
 set -eu
 
@@ -17,13 +18,41 @@ LOCAL_OPT="$HOME/.local/opt"
 mkdir -p "$LOCAL_OPT"
 
 echo "==== 1. Check required system tools (no sudo available — these must already be installed) ===="
+# Mirrors the apt packages installed by setup-ldbc-container.sh. openjdk-11-jdk and openjdk-17-jdk
+# are left out: this script installs those itself under $HOME (step 3). Maven is checked in step 4,
+# which uses an installed Maven if there is one and otherwise installs it under $HOME.
 missing=()
-for cmd in python3 git curl unzip gcc make cmake file; do
-  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+
+for entry in \
+    python3:python3 \
+    git:git \
+    curl:curl \
+    unzip:unzip \
+    gcc:build-essential \
+    g++:build-essential \
+    make:build-essential \
+    cmake:cmake \
+    file:file \
+    tar:tar; do
+  cmd="${entry%%:*}"
+  package="${entry#*:}"
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd (apt package: $package)")
 done
-python3 -m venv --help >/dev/null 2>&1 || missing+=("python3-venv (python3 -m venv)")
-python3 -m pip --version >/dev/null 2>&1 || missing+=("python3-pip")
-python3 -c "import pandas" >/dev/null 2>&1 || missing+=("python3 pandas module")
+
+if command -v gcc >/dev/null 2>&1; then
+  echo 'int main(void) { return 0; }' | gcc -x c - -o /dev/null >/dev/null 2>&1 \
+    || missing+=("working C compiler with libc headers (apt package: build-essential)")
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  python3 -m pip --version >/dev/null 2>&1 || missing+=("pip for python3 (apt package: python3-pip)")
+  # 'python3 -m venv --help' succeeds even when ensurepip is missing, so actually create a venv
+  VENV_CHECK_DIR="$(mktemp -d)"
+  python3 -m venv "$VENV_CHECK_DIR/venv" >/dev/null 2>&1 \
+    || missing+=("venv for python3 (apt package: python3-venv)")
+  rm -rf "$VENV_CHECK_DIR"
+  python3 -c "import pandas" >/dev/null 2>&1 || missing+=("python3 pandas module (apt package: python3-pandas)")
+fi
 
 if [ "${#missing[@]}" -ne 0 ]; then
   echo "Missing required tools that this script cannot install without sudo:"
@@ -61,11 +90,25 @@ curl -Ls "$(jdk_url 17 "$JDK17_VERSION")" | tar xz -C "$LOCAL_OPT/jdk17" --strip
 export JAVA11_HOME="$LOCAL_OPT/jdk11"
 export JAVA17_HOME="$LOCAL_OPT/jdk17"
 
-echo "==== 4. Maven (official tarball, no sudo) ===="
+echo "==== 4. Maven (use an installed one if present, otherwise official tarball, no sudo) ===="
 MAVEN_VERSION=3.9.9
-curl -Ls "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
-  | tar xz -C "$LOCAL_OPT"
-export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
+if command -v mvn >/dev/null 2>&1; then
+  echo "Using the Maven already installed at $(command -v mvn)"
+else
+  echo "No Maven found — installing ${MAVEN_VERSION} under \$HOME"
+  # archive.apache.org keeps every release; dlcdn.apache.org drops older versions once newer ones are out
+  curl -fLs "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
+    | tar xz -C "$LOCAL_OPT"
+  export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
+fi
+
+# Maven runs on Java, so check it with the JDK this script just installed
+if ! JAVA_HOME="$JAVA17_HOME" mvn -version >/dev/null 2>&1; then
+  echo "ERROR: Maven is not working ('mvn -version' failed). Check the download above, or install Maven"
+  echo "(apt package: maven) and re-run this script."
+  exit 1
+fi
+JAVA_HOME="$JAVA17_HOME" mvn -version | head -1
 
 echo "==== 5. Java 11 as default for this session (Spark/Datagen needs 11, not 17) ===="
 export JAVA_HOME="$JAVA11_HOME"

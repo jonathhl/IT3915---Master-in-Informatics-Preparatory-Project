@@ -4,6 +4,8 @@ cd ..
 export TIGERGRAPH_CONTAINER_NAME=${TIGERGRAPH_CONTAINER_NAME:-snb-interactive-tigergraph}
 export TIGERGRAPH_CONTAINER_ROOT=`pwd`/scratch
 export TIGERGRAPH_HOME=/home/tigergraph/tigergraph
+export TIGERGRAPH_USER_HOME=/home/tigergraph
+export TIGERGRAPH_DATA_DIR=${TIGERGRAPH_CONTAINER_ROOT}/home
 export TIGERGRAPH_BACKUP_DIR=${TIGERGRAPH_CONTAINER_ROOT}/backup-data
 export TIGERGRAPH_BACKUP_MOUNT=/home/tigergraph/backup-data
 export TIGERGRAPH_VERSION=${TIGERGRAPH_VERSION:-4.2.5}

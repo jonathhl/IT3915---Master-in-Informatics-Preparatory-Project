@@ -29,7 +29,7 @@ libraryDependencies ++= Seq(
   "com.chuusai" %%  "shapeless" % "2.3.3",
   "com.github.scopt" %%  "scopt" % "3.7.1",
   "org.javatuples" %  "javatuples" % "1.2",
-  "ca.umontreal.iro" %  "ssj" % "2.5",
+  "ca.umontreal.iro" %  "ssj" % "2.5" excludeAll(ExclusionRule(organization = "dsol")),
   "xml-apis" %  "xml-apis" % "1.4.01",
   "org.specs2" %%  "specs2-core" % "4.2.0" % Test,
   "org.specs2" %%  "specs2-junit" % "4.2.0" % Test,

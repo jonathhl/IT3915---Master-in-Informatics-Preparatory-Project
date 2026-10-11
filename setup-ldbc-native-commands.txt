@@ -1,0 +1,28 @@
+export SF=0.1
+  export LDBC_SNB_DATAGEN_DIR=$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_datagen_spark
+  export LDBC_SNB_DATAGEN_MAX_MEM=8G
+  export LDBC_SNB_DRIVER_DIR=$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_driver
+  export DATA_INPUT_TYPE=parquet
+  unset USE_DATAGEN_DOCKER
+  export JAVA_HOME=$JAVA11_HOME
+
+  # This ensures the correct Java and sbt are used for the driver and Datagen tooling, even if the system has other versions installed.
+  export PATH="$JAVA_HOME/bin:$HOME/.local/opt/sbt/bin:$PATH"
+
+  export LDBC_SNB_DATAGEN_JAR=$LDBC_SNB_DATAGEN_JAR
+
+  source $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_datagen_spark/.venv/bin/activate
+
+  # Without this, Spark crashes at startup on hosts whose hostname resolves to a bare
+  # (unbracketed) IPv6 address — e.g. a ULA like fde1:... from this VM's network setup
+  export SPARK_LOCAL_IP=127.0.0.1
+
+  mkdir -p $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_driver/paramgen/scratch
+  
+  export JAVA_HOME=$HOME/.local/opt/jdk11
+  export PATH="$JAVA_HOME/bin:$HOME/.local/opt/sbt/bin:$PATH"
+
+  cd $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_impls
+  nohup bash $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_impls/scripts/generate-all.sh > $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/generate.log 2>&1 &
+  echo "Started as PID \$!"
+  tail -f $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/generate.log

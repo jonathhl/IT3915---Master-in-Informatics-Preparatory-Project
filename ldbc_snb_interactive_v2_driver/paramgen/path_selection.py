@@ -365,7 +365,7 @@ class PathCuration():
                   'useFrom': 'first',
                   'useUntil': lambda x: x.iloc[-1],
                 }))
-
+        df_out = df_out[['person1Id', 'person2Id', 'useFrom', 'useUntil']]
 
         if (parquet_output_dir):
             self.cursor.execute("""

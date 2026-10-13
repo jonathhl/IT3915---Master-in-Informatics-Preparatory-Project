@@ -1,4 +1,4 @@
-export SF=0.1
+export SF=3
 export LDBC_SNB_DATAGEN_DIR=$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_datagen_spark
 export LDBC_SNB_DATAGEN_MAX_MEM=8G
 export LDBC_SNB_DRIVER_DIR=$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_driver

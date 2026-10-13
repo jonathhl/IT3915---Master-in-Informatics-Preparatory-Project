@@ -15,6 +15,7 @@ source $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_
 
 # Without this, Spark crashes at startup on hosts whose hostname resolves to a bare
 # (unbracketed) IPv6 address — e.g. a ULA like fde1:... from this VM's network setup
+# The base local IP without setting this value is a loopback address
 export SPARK_LOCAL_IP=127.0.0.1
 
 mkdir -p $HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_driver/paramgen/scratch

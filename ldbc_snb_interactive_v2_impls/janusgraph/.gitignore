@@ -13,3 +13,4 @@ validation_params.csv
 *.DS_Store
 *.report
 scratch/
+social-network-sf*

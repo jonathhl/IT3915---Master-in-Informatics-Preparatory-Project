@@ -10,20 +10,47 @@
 set -eu
 
 # ---- Adjust if your checkout lives elsewhere ----
-REPO_ROOT="$HOME/Documents/3.Semester/Fordypningsprosjekt"
+REPO_ROOT="$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project"
 # --------------------------------------------------
 
 LOCAL_OPT="$HOME/.local/opt"
 mkdir -p "$LOCAL_OPT"
 
 echo "==== 1. Check required system tools (no sudo available — these must already be installed) ===="
+# Mirrors the apt packages installed by setup-ldbc-container.sh. openjdk-11-jdk, openjdk-17-jdk
+# and maven are left out: this script installs those itself as tarballs under $HOME (steps 3-4).
 missing=()
-for cmd in python3 git curl unzip gcc make cmake file; do
-  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+
+# "command:apt package" pairs, so the report says what an admin needs to install
+for entry in \
+    python3:python3 \
+    git:git \
+    curl:curl \
+    unzip:unzip \
+    gcc:build-essential \
+    g++:build-essential \
+    make:build-essential \
+    cmake:cmake \
+    file:file \
+    tar:tar; do
+  cmd="${entry%%:*}"
+  package="${entry#*:}"
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd (apt package: $package)")
 done
-python3 -m venv --help >/dev/null 2>&1 || missing+=("python3-venv (python3 -m venv)")
-python3 -m pip --version >/dev/null 2>&1 || missing+=("python3-pip")
-python3 -c "import pandas" >/dev/null 2>&1 || missing+=("python3 pandas module")
+
+# build-essential also provides the C library headers; checking for gcc alone does not cover them
+if command -v gcc >/dev/null 2>&1; then
+  echo 'int main(void) { return 0; }' | gcc -x c - -o /dev/null >/dev/null 2>&1 \
+    || missing+=("working C compiler with libc headers (apt package: build-essential)")
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  python3 -m pip --version >/dev/null 2>&1 || missing+=("pip for python3 (apt package: python3-pip)")
+  # 'python3 -m venv --help' succeeds even when ensurepip is missing, so actually create a venv
+  VENV_CHECK_DIR="$(mktemp -d)"
+  rm -rf "$VENV_CHECK_DIR"
+  python3 -c "import pandas" >/dev/null 2>&1 || missing+=("python3 pandas module (apt package: python3-pandas)")
+fi
 
 if [ "${#missing[@]}" -ne 0 ]; then
   echo "Missing required tools that this script cannot install without sudo:"
@@ -62,7 +89,7 @@ export JAVA11_HOME="$LOCAL_OPT/jdk11"
 export JAVA17_HOME="$LOCAL_OPT/jdk17"
 
 echo "==== 4. Maven (official tarball, no sudo) ===="
-MAVEN_VERSION=3.9.9
+MAVEN_VERSION=3.9.16
 curl -Ls "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
   | tar xz -C "$LOCAL_OPT"
 export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
@@ -80,12 +107,16 @@ cd "${REPO_ROOT}"
 
 echo "==== 7. Python venv + pinned deps for Datagen tooling ===="
 cd "${REPO_ROOT}/ldbc_snb_datagen_spark"
-python3 -m venv .venv
+virtualenv .venv
 source .venv/bin/activate
 pip install -U pip
 pip install networkit duckdb "pyspark==3.2.4"   # 3.2.4 matches Datagen's target Spark version — newer pyspark needs Java 17 and will break under Java 11
 pip install ./tools
-pip install pandas==1.5.3   # 1.5.3 is the last version to support Python 3.8 (Ubuntu 22.04 default)
+pip install setuptools==67.8.0
+pip install cython --no-build-isolation
+pip install numpy --no-build-isolation
+pip install pandas --no-build-isolation
+# Last complete run: Python 3.12.3
 
 echo "==== 8. Patch build.sbt: exclude dsol-xml transitive dep (TU Delft's Maven repo is broken/unreachable) ===="
 if ! grep -q "excludeAll(ExclusionRule(organization = \"dsol\"))" build.sbt; then
@@ -93,38 +124,20 @@ if ! grep -q "excludeAll(ExclusionRule(organization = \"dsol\"))" build.sbt; the
 fi
 grep -n "ssj" build.sbt
 
-echo "==== 9. Commit the build.sbt change (sbt-dynver appends a timestamp to dirty trees, breaking JAR filename lookups otherwise) ===="
-git add build.sbt
-git -c user.email="you@example.com" -c user.name="setup-script" commit -m "Exclude dsol-xml transitive dependency from ssj" || echo "(nothing to commit — already committed)"
-
-echo "==== 10. Build the Datagen assembly JAR ===="
+echo "==== 9. Build the Datagen assembly JAR ===="
 sbt assembly
 
 export PLATFORM_VERSION=$(sbt -batch -error 'print platformVersion')
 export DATAGEN_VERSION=$(sbt -batch -error 'print version')
-export LDBC_SNB_DATAGEN_JAR=$(sbt -batch -error 'print assembly / assemblyOutputPath')
+# export LDBC_SNB_DATAGEN_JAR=$(sbt -batch -error 'print assembly / assemblyOutputPath')
+export LDBC_SNB_DATAGEN_JAR=$(sbt -Dsbt.log.noformat=true -batch -error "print assembly / assemblyOutputPath")
 echo "JAR: $LDBC_SNB_DATAGEN_JAR"
 ls -la "$LDBC_SNB_DATAGEN_JAR"
 
 echo "==== Setup complete. Environment for this shell: ===="
 cat << EOF
 
-To generate data, run (adjust SF as needed):
-
-  export SF=1
-  export LDBC_SNB_DATAGEN_DIR=${REPO_ROOT}/ldbc_snb_datagen_spark
-  export LDBC_SNB_DATAGEN_MAX_MEM=8G
-  export LDBC_SNB_DRIVER_DIR=${REPO_ROOT}/ldbc_snb_interactive_v2_driver
-  export DATA_INPUT_TYPE=parquet
-  unset USE_DATAGEN_DOCKER
-  export JAVA_HOME=$JAVA11_HOME
-  export PATH="\$JAVA_HOME/bin:$LOCAL_OPT/sbt/bin:\$PATH"
-  export LDBC_SNB_DATAGEN_JAR=$LDBC_SNB_DATAGEN_JAR
-
-  cd ${REPO_ROOT}/ldbc_snb_interactive_v2_impls
-  nohup bash scripts/generate-all.sh > ${REPO_ROOT}/generate.log 2>&1 &
-  echo "Started as PID \$!"
-  tail -f ${REPO_ROOT}/generate.log
+To generate data, run (adjust SF as needed) the commands specified in the file "setup-ldbc-native-commands.txt"
 
 KNOWN OPEN ISSUE (unresolved as of this script): the "people4Hops" factor table
 has been failing to generate (no error, no output files) at SF1 and SF3 in prior

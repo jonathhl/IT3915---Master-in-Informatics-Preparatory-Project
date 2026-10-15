@@ -12,11 +12,20 @@ if [ "$(docker container inspect --format '{{.State.Running}}' ${JANUSGRAPH_CONT
     echo "Container ${JANUSGRAPH_CONTAINER_NAME} is already running."
     exit 0
 fi
-# a stopped container left over from a crash: remove it, the data is kept in the volume
+# a stopped container left over from a crash: remove it, the data is kept in JANUSGRAPH_DATA_DIR
 docker rm ${JANUSGRAPH_CONTAINER_NAME} > /dev/null 2>&1 || true
+
+# created here, as the host user; if docker created it, it would belong to root
+mkdir -p ${JANUSGRAPH_DATA_DIR}
 
 # Configuration is passed as environment variables, which the image's entrypoint writes into its config files:
 #   JANUS_PROPS_TEMPLATE    - berkeleyje: BerkeleyDB storage without an index backend (no Lucene/Elasticsearch)
+#   JANUS_DATA_DIR          - the entrypoint sets the owner and permissions of this directory, which is our bind mount
+#   JANUS_CONFIG_DIR        - where the entrypoint writes the config files (see JANUSGRAPH_CONFIG_MOUNT in vars.sh);
+#                             gremlinserver.graphs.graph must point to the properties file in it
+#   JANUS_STORAGE_TIMEOUT   - empty: skip the entrypoint's "waiting for storage" step. It is meant for external
+#                             storage (e.g. Cassandra); BerkeleyDB runs inside the server. It also uses the Gremlin
+#                             Console, which fails for a user that has no name in the container (see create-schema.sh).
 #   janusgraph.*            - lines in janusgraph.properties
 #       schema.default=none - do not create labels/properties automatically, so a typo in a query or the
 #                             loader gives an error instead of silently adding a new type to the schema
@@ -24,10 +33,15 @@ docker rm ${JANUSGRAPH_CONTAINER_NAME} > /dev/null 2>&1 || true
 #   JAVA_OPTIONS            - added after the image's jvm-11.options, so these heap settings win
 docker run \
     --detach \
+    --user=${JANUSGRAPH_DOCKER_USER} \
     --publish=${JANUSGRAPH_PORT}:8182 \
     --ulimit nofile=40000:40000 \
-    --volume=${JANUSGRAPH_DATA_VOLUME}:${JANUSGRAPH_DATA_MOUNT} \
+    --volume=${JANUSGRAPH_DATA_DIR}:${JANUSGRAPH_DATA_MOUNT}:z \
     --env JANUS_PROPS_TEMPLATE=${JANUSGRAPH_PROPS_TEMPLATE} \
+    --env JANUS_DATA_DIR=${JANUSGRAPH_DATA_MOUNT} \
+    --env JANUS_CONFIG_DIR=${JANUSGRAPH_CONFIG_MOUNT} \
+    --env JANUS_STORAGE_TIMEOUT= \
+    --env gremlinserver.graphs.graph=${JANUSGRAPH_CONFIG_MOUNT}/janusgraph.properties \
     --env janusgraph.schema.default=none \
     --env gremlinserver.evaluationTimeout=${JANUSGRAPH_EVALUATION_TIMEOUT} \
     --env JAVA_OPTIONS="-Xms${JANUSGRAPH_HEAP_SIZE} -Xmx${JANUSGRAPH_HEAP_SIZE}" \

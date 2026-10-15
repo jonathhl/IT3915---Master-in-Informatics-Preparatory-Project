@@ -11,6 +11,9 @@ if (message == null) {
 }
 
 def author = g.V(message).out('HAS_CREATOR').next()
+// The friends of the original author, looked up once. Checking both('KNOWS').is(author) per reply does not work:
+// JanusGraph rewrites it to bothE().otherV(), which needs the traverser's path, and project().by() does not keep it.
+def authorFriends = g.V(author).both('KNOWS').toSet()
 
 g.V(message).
   in('REPLY_OF').as('comment').
@@ -24,7 +27,7 @@ g.V(message).
     by('firstName').
     by('lastName').
     // true if the reply author knows the author of the original message
-    by(choose(both('KNOWS').is(author), constant(true), constant(false))).
+    by(choose(is(within(authorFriends)), constant(true), constant(false))).
   order().
     by(select('commentCreationDate'), desc).
     by(select('replyAuthorId'), asc)

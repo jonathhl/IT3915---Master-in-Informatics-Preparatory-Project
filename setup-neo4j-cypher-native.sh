@@ -8,8 +8,8 @@
 set -eu
 
 # ---- Adjust these two if your setup differs ----
-REPO_ROOT="$HOME/Documents/3.Semester/Fordypningsprosjekt"
-SF=1
+REPO_ROOT="$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project"
+SF=0.1
 # -------------------------------------------------
 
 LOCAL_OPT="$HOME/.local/opt"

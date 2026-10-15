@@ -8,21 +8,13 @@ cd ..
 
 . scripts/vars.sh
 
-if ! docker volume inspect ${JANUSGRAPH_BACKUP_VOLUME} > /dev/null 2>&1; then
-    echo "No backup found (volume ${JANUSGRAPH_BACKUP_VOLUME}), run scripts/backup-database.sh first" >&2
+if [ ! -d ${JANUSGRAPH_BACKUP_DIR} ]; then
+    echo "No backup found in ${JANUSGRAPH_BACKUP_DIR}, run scripts/backup-database.sh first" >&2
     exit 1
 fi
 
 scripts/stop.sh
-
-# replaces the contents of the data volume with the backup (see backup-database.sh)
-docker run --rm \
-    --user root \
-    --entrypoint bash \
-    --volume=${JANUSGRAPH_BACKUP_VOLUME}:/from:ro \
-    --volume=${JANUSGRAPH_DATA_VOLUME}:/to \
-    ${JANUSGRAPH_IMAGE} \
-    -c "find /to -mindepth 1 -delete && cp -a /from/. /to/"
-echo "Database restored from volume ${JANUSGRAPH_BACKUP_VOLUME}."
-
+rm -rf ${JANUSGRAPH_DATA_DIR}
+cp -r ${JANUSGRAPH_BACKUP_DIR} ${JANUSGRAPH_DATA_DIR}
+echo "Database restored from ${JANUSGRAPH_BACKUP_DIR}."
 scripts/start.sh

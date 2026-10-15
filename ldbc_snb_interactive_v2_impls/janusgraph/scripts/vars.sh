@@ -2,7 +2,7 @@ cd "$( cd "$( dirname "${BASH_SOURCE[0]:-${(%):-%x}}" )" >/dev/null 2>&1 && pwd 
 cd ..
 
 export JANUSGRAPH_CONTAINER_NAME=${JANUSGRAPH_CONTAINER_NAME:-snb-interactive-janusgraph}
-export JANUSGRAPH_CONTAINER_ROOT=`pwd`/scratch
+export JANUSGRAPH_CONTAINER_ROOT=${JANUSGRAPH_CONTAINER_ROOT:-`pwd`/scratch}
 export JANUSGRAPH_VERSION=${JANUSGRAPH_VERSION:-1.1.0}
 export JANUSGRAPH_IMAGE=${JANUSGRAPH_IMAGE:-janusgraph/janusgraph:${JANUSGRAPH_VERSION}}
 export JANUSGRAPH_HOME=/opt/janusgraph
@@ -10,11 +10,17 @@ export JANUSGRAPH_DDL_DIR=`pwd`/ddl
 export JANUSGRAPH_DDL_MOUNT=/tmp/ddl
 
 # BerkeleyDB storage (embedded in the JanusGraph Server process, single VM).
-# The database files live in a named Docker volume, so they survive stopping and removing the container.
-# A named volume is used instead of a host folder, because the image runs as the janusgraph user (uid 999).
+# The database files are stored on the host (bind mount), like scratch/data in the Cypher implementation,
+# so they are not kept inside Docker and survive stopping and removing the container.
 export JANUSGRAPH_PROPS_TEMPLATE=berkeleyje
-export JANUSGRAPH_DATA_VOLUME=${JANUSGRAPH_DATA_VOLUME:-snb-interactive-janusgraph-data}
-export JANUSGRAPH_DATA_MOUNT=/var/lib/janusgraph
+export JANUSGRAPH_DATA_DIR=${JANUSGRAPH_CONTAINER_ROOT}/data
+# storage.directory of the berkeleyje template in the image
+export JANUSGRAPH_DATA_MOUNT=/var/lib/janusgraph/data
+# The containers run as the host user (not the image's janusgraph user), so the files in JANUSGRAPH_DATA_DIR
+# belong to you and can be deleted without sudo. That user cannot write to the image's config directory
+# (/etc/opt/janusgraph), so the generated config files are written here instead.
+export JANUSGRAPH_CONFIG_MOUNT=/tmp/janusgraph-config
+export JANUSGRAPH_DOCKER_USER="$(id -u):$(id -g)"
 
 export JANUSGRAPH_PORT=${JANUSGRAPH_PORT:-8182}
 # JVM heap of the server; BerkeleyDB uses 65% of it as its cache by default. Set this to fit the VM.
@@ -34,5 +40,5 @@ export JANUSGRAPH_LOADER_THREADS=${JANUSGRAPH_LOADER_THREADS:-8}
 # rows per transaction
 export JANUSGRAPH_LOADER_BATCH_SIZE=${JANUSGRAPH_LOADER_BATCH_SIZE:-10000}
 
-# a copy of the data volume, made by backup-database.sh and copied back by restore-database.sh
-export JANUSGRAPH_BACKUP_VOLUME=${JANUSGRAPH_BACKUP_VOLUME:-snb-interactive-janusgraph-backup}
+# a copy of JANUSGRAPH_DATA_DIR, made by backup-database.sh and copied back by restore-database.sh
+export JANUSGRAPH_BACKUP_DIR=${JANUSGRAPH_CONTAINER_ROOT}/backup-data

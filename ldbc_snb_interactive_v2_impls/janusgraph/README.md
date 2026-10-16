@@ -96,9 +96,11 @@ Three inputs are needed. All are generated in the same way as for the Cypher imp
     * Locally generated data:
 
         ```bash
-        export LDBC_SNB_DATAGEN_DIR=/path/to/ldbc_snb_datagen_spark
+       cd ~/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_impls/janusgraph
+        export LDBC_SNB_DATAGEN_DIR=~/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_datagen_spark
         export SF=0.1
         . scripts/use-datagen-data-set.sh
+      
         ```
 
     * Or the small sample data set (SF0.003):

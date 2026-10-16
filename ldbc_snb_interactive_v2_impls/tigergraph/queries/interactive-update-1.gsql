@@ -17,6 +17,17 @@ CREATE QUERY interactive_update_1(
     LIST<INT>    workAtWorkFromYears
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
+  // LIST parameters can't call functions such as size() or get(), so they are copied into accumulators
+  ListAccum<INT> @@studyAtUnivIds;
+  ListAccum<INT> @@studyAtClassYears;
+  ListAccum<INT> @@workAtCompanyIds;
+  ListAccum<INT> @@workAtWorkFromYears;
+
+  FOREACH id IN studyAtUnivIds DO @@studyAtUnivIds += id; END;
+  FOREACH year IN studyAtClassYears DO @@studyAtClassYears += year; END;
+  FOREACH id IN workAtCompanyIds DO @@workAtCompanyIds += id; END;
+  FOREACH year IN workAtWorkFromYears DO @@workAtWorkFromYears += year; END;
+
   INSERT INTO Person VALUES
       (personId, personFirstName, personLastName, gender, birthday, creationDate,
        locationIP, browserUsed, languages, emails);
@@ -28,14 +39,14 @@ CREATE QUERY interactive_update_1(
   END;
 
   INT i = 0;
-  WHILE i < studyAtUnivIds.size() DO
-      INSERT INTO EDGE STUDY_AT VALUES (personId, studyAtUnivIds.get(i), studyAtClassYears.get(i));
+  WHILE i < @@studyAtUnivIds.size() DO
+      INSERT INTO EDGE STUDY_AT VALUES (personId, @@studyAtUnivIds.get(i), @@studyAtClassYears.get(i));
       i = i + 1;
   END;
 
   INT j = 0;
-  WHILE j < workAtCompanyIds.size() DO
-      INSERT INTO EDGE WORK_AT VALUES (personId, workAtCompanyIds.get(j), workAtWorkFromYears.get(j));
+  WHILE j < @@workAtCompanyIds.size() DO
+      INSERT INTO EDGE WORK_AT VALUES (personId, @@workAtCompanyIds.get(j), @@workAtWorkFromYears.get(j));
       j = j + 1;
   END;
 }

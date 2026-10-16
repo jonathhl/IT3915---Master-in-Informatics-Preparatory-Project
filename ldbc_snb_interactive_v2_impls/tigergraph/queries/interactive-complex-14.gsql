@@ -58,7 +58,7 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
             ACCUM c.@candidate += Candidate_Tuple(
                       p.@dist + CASE WHEN round(40 - sqrt(p.@interactions.get(c))) > 1
                                      THEN round(40 - sqrt(p.@interactions.get(c)))
-                                     ELSE 1 END,
+                                     ELSE 1.0 END,
                       p.id,
                       p.@hops + 1)
             POST-ACCUM

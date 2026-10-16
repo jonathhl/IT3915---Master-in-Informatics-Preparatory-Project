@@ -17,6 +17,9 @@ CREATE VERTEX Person (PRIMARY_ID id UINT, firstName STRING, lastName STRING,
 
 CREATE VERTEX Forum (PRIMARY_ID id UINT, title STRING, creationDate INT) WITH primary_id_as_attribute="true";
 
-CREATE VERTEX Message (PRIMARY_ID id UINT, messageType STRING, creationDate INT,
-                       locationIP STRING, browserUsed STRING, language STRING,
-                       content STRING, length INT, imageFile STRING) WITH primary_id_as_attribute="true";
+CREATE VERTEX Post (PRIMARY_ID id UINT, creationDate INT, locationIP STRING, browserUsed STRING,
+                    language STRING, content STRING, length INT, imageFile STRING)
+                    WITH primary_id_as_attribute="true";
+CREATE VERTEX Comment (PRIMARY_ID id UINT, creationDate INT, locationIP STRING, browserUsed STRING,
+                    content STRING, length INT)
+                    WITH primary_id_as_attribute="true";

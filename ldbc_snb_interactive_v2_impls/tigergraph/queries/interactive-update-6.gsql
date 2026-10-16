@@ -13,17 +13,16 @@ CREATE QUERY interactive_update_6(
     SET<INT> tagIds
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    INSERT INTO VERTEX Message VALUES
-      (postId, "Post", creationDate, locationIP, browserUsed, language,
-      content, length, imageFile);
+    INSERT INTO VERTEX Post VALUES
+      (postId, creationDate, locationIP, browserUsed, language, content, length, imageFile);
 
-    INSERT INTO EDGE HAS_CREATOR VALUES (postId, authorPersonId);
+    INSERT INTO EDGE POST_HAS_CREATOR VALUES (postId, authorPersonId);
 
     INSERT INTO EDGE CONTAINER_OF VALUES (forumId, postId);
 
-    INSERT INTO EDGE MESSAGE_IS_LOCATED_IN VALUES (postId, countryId);
+    INSERT INTO EDGE MESSAGE_IS_LOCATED_IN VALUES (postId Post, countryId Country);
 
     FOREACH tagId IN tagIds DO
-        INSERT INTO EDGE HAS_TAG VALUES (postId, tagId);
+        INSERT INTO EDGE HAS_TAG VALUES (postId Post, tagId Tag);
     END;
 }

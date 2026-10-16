@@ -2,12 +2,27 @@
 //
 // :params { messageId: 206158431836 }
 //
-CREATE QUERY interactive_short_4(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_short_4(STRING messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    Result = {messageId};
+    MaxAccum<INT>    @created;
+    MaxAccum<STRING> @content;
+
+    Posts = to_vertex_set(messageId, "Post");
+    Posts =
+        SELECT m FROM Posts:m
+        POST-ACCUM m.@created = m.creationDate,
+                   m.@content = CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END;
+
+    Comments = to_vertex_set(messageId, "Comment");
+    Comments =
+        SELECT m FROM Comments:m
+        POST-ACCUM m.@created = m.creationDate,
+                   m.@content = m.content;
+
+    Result = Posts UNION Comments;
 
     PRINT Result[
-        Result.creationDate                                                          AS messageCreationDate,
-        CASE WHEN Result.content != "" THEN Result.content ELSE Result.imageFile END AS messageContent
+        Result.@created     AS messageCreationDate,
+        Result.@content     AS messageContent
     ];
 }

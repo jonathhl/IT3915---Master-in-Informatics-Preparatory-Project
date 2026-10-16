@@ -33,8 +33,7 @@ CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT birthdayMonth) 
         POST-ACCUM t.@isPersonInterest = true;
 
     Posts =
-        SELECT post FROM Candidates:f -(HAS_CREATOR_REVERSE>:e)- Message:post
-        WHERE post.messageType == "Post"
+        SELECT post FROM Candidates:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:post
         ACCUM f.@postCount += 1;
 
     _ =
@@ -43,7 +42,7 @@ CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT birthdayMonth) 
         ACCUM post.@hasCommonTag += true;
 
     _ =
-        SELECT f FROM Posts:post -(HAS_CREATOR>:e)- Person:f
+        SELECT f FROM Posts:post -(POST_HAS_CREATOR>:e)- Person:f
         WHERE post.@hasCommonTag == true
         ACCUM f.@commonPostCount += 1;
 

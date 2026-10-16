@@ -1,9 +1,9 @@
 CREATE QUERY interactive_update_3(
-    VERTEX<Message> commentId,
+    VERTEX<Comment> commentId,
     VERTEX<Person> personId,
     INT creationDate
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    INSERT INTO EDGE LIKES VALUES (personId, commentId, creationDate);
-    
+    INSERT INTO EDGE LIKES VALUES (personId Person, commentId Comment, creationDate);
+
 }

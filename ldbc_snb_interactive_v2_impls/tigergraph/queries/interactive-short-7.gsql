@@ -2,7 +2,7 @@
 //
 // :params { messageId: 206158432794 }
 //
-CREATE QUERY interactive_short_7(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_short_7(STRING messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
   OrAccum<BOOL>               @knowsOriginalAuthor;
   MaxAccum<INT>               @authorId;
@@ -10,16 +10,18 @@ CREATE QUERY interactive_short_7(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_t
   MaxAccum<STRING>            @authorLastName;
   SetAccum<VERTEX<Person>>    @@originalAuthor;
 
-  Start = {messageId};
+  Posts    = to_vertex_set(messageId, "Post");
+  Comments = to_vertex_set(messageId, "Comment");
 
-  _ =
-    SELECT a
-    FROM Start:m -(HAS_CREATOR>:e)- Person:a
-    ACCUM @@originalAuthor += a;
+  _ = SELECT a FROM Posts:m    -(POST_HAS_CREATOR>:e)-    Person:a ACCUM @@originalAuthor += a;
+  _ = SELECT a FROM Comments:m -(COMMENT_HAS_CREATOR>:e)- Person:a ACCUM @@originalAuthor += a;
 
-  Comments =
+  Start = Posts UNION Comments;
+
+  // Replies are always comments
+  Replies =
     SELECT c
-    FROM Start:m -(REPLY_OF_REVERSE>:e)- Message:c -(HAS_CREATOR>:e2)- Person:p
+    FROM Start:m -(REPLY_OF_REVERSE>:e)- Comment:c -(COMMENT_HAS_CREATOR>:e2)- Person:p
     ACCUM
         c.@authorId        += p.id,
         c.@authorFirstName += p.firstName,
@@ -27,13 +29,13 @@ CREATE QUERY interactive_short_7(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_t
 
   _ =
     SELECT a
-    FROM Comments:c -(HAS_CREATOR>:e)- Person:p -(KNOWS:e2)- Person:a
+    FROM Replies:c -(COMMENT_HAS_CREATOR>:e)- Person:p -(KNOWS:e2)- Person:a
     WHERE @@originalAuthor.contains(a)
     ACCUM c.@knowsOriginalAuthor += true;
 
   Result =
     SELECT c
-    FROM Comments:c
+    FROM Replies:c
     ORDER BY c.creationDate DESC, c.@authorId ASC;
 
   PRINT Result[

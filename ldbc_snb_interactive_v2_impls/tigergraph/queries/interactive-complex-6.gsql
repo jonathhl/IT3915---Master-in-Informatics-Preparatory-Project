@@ -20,8 +20,7 @@ CREATE QUERY interactive_complex_6(VERTEX<Person> personId, STRING tagName) FOR 
     _ = SELECT t FROM Tag:t WHERE t.name == tagName POST-ACCUM t.@isKnownTag = true;
 
     Posts =
-        SELECT m FROM Friends:p -(HAS_CREATOR_REVERSE>:e)- Message:m
-        WHERE m.messageType == "Post";
+        SELECT m FROM Friends:p -(POST_HAS_CREATOR_REVERSE>:e)- Post:m;
 
     TaggedPosts =
         SELECT m FROM Posts:m -(HAS_TAG>:e)- Tag:t

@@ -11,8 +11,7 @@ CREATE QUERY interactive_complex_4(VERTEX<Person> personId, INT startDate, INT e
     Friends = SELECT f FROM Start:s -(KNOWS:e)- Person:f;
 
     Posts =
-        SELECT p FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:p
-        WHERE p.messageType == "Post";
+        SELECT p FROM Friends:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:p;
 
     Tags =
         SELECT t FROM Posts:p -(HAS_TAG>:e)- Tag:t

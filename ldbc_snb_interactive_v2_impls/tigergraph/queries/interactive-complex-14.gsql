@@ -45,11 +45,11 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
                   POST-ACCUM p.@interactionsCounted = true;
 
         // p's message replies to c's message
-        _ = SELECT c FROM ToCount:p -(HAS_CREATOR_REVERSE>:e1)- Message:m1 -(REPLY_OF>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:c
+        _ = SELECT c FROM ToCount:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -(POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>:e3)- Person:c
             ACCUM p.@interactions += (c -> 1);
 
         // c's message replies to p's message
-        _ = SELECT c FROM ToCount:p -(HAS_CREATOR_REVERSE>:e1)- Message:m1 -(REPLY_OF_REVERSE>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:c
+        _ = SELECT c FROM ToCount:p -(POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>:e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
             ACCUM p.@interactions += (c -> 1);
 
         Frontier =

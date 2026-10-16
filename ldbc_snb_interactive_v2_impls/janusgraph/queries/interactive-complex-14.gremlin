@@ -6,6 +6,7 @@ bindings: [ person1Id: 14, person2Id: 27 ]
 // in Groovy. The weight of a KNOWS edge between persons a and b is
 //   max(round(40 - sqrt(interactions)), 1)
 // where interactions = number of messages of one of them that reply to a message of the other.
+// Like the GDS projection in Cypher, a KNOWS edge without interactions is not part of the graph.
 // Weights are only computed for the persons the search actually settles.
 def source = g.V().has('Person', 'ldbcId', person1Id).tryNext().orElse(null)
 def target = g.V().has('Person', 'ldbcId', person2Id).tryNext().orElse(null)
@@ -38,7 +39,8 @@ while (!queue.isEmpty()) {
     def interactions = interactionsOf(v)
     for (u in g.V(v).both('KNOWS').id().toList()) {
         if (done.contains(u)) continue
-        def newDist = d + weight(interactions[u] ?: 0L)
+        if (!interactions[u]) continue   // no interactions: no edge (see above)
+        def newDist = d + weight(interactions[u])
         if (!dist.containsKey(u) || newDist < dist[u]) {
             dist[u] = newDist
             previous[u] = v

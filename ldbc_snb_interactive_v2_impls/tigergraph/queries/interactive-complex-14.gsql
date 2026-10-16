@@ -45,11 +45,11 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
                   POST-ACCUM p.@interactionsCounted = true;
 
         // p's message replies to c's message
-        _ = SELECT c FROM ToCount:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -(POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>:e3)- Person:c
+        Unused1 = SELECT c FROM ToCount:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -(POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>:e3)- Person:c
             ACCUM p.@interactions += (c -> 1);
 
         // c's message replies to p's message
-        _ = SELECT c FROM ToCount:p -(POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>:e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
+        Unused2 = SELECT c FROM ToCount:p -(POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>:e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
             ACCUM p.@interactions += (c -> 1);
 
         Frontier =
@@ -73,7 +73,7 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
                 c.@candidate.clear()
             HAVING c.@improved == true;
 
-        _ = SELECT t FROM Frontier:t
+        Unused3 = SELECT t FROM Frontier:t
             WHERE t == person2Id
             POST-ACCUM @@targetReached += true, @@targetDist += t.@dist;
     END;

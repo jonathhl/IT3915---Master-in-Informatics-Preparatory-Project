@@ -21,7 +21,7 @@ CREATE QUERY interactive_short_6(STRING messageId) FOR GRAPH ldbc_snb_tigergraph
     SELECT f
     FROM Posts:p -(CONTAINER_OF_REVERSE>:e)- Forum:f;
 
-  _ =
+  Unused1 =
     SELECT mod
     FROM Forums:f -(HAS_MODERATOR>:e)- Person:mod
     ACCUM

@@ -25,11 +25,11 @@ CREATE QUERY interactive_complex_12(VERTEX<Person> personId, STRING tagClassName
         Classes = Classes UNION Frontier;
     END;
 
-    _ =
+    Unused1 =
         SELECT t FROM Classes:c -(TAG_CLASS_OF_REVERSE>:e)- Tag:t
         POST-ACCUM t.@isMatchingTag = true;
 
-    _ =
+    Unused2 =
         SELECT t FROM Tag:t
         WHERE t.name == tagClassName
         POST-ACCUM t.@isMatchingTag = true;
@@ -40,7 +40,7 @@ CREATE QUERY interactive_complex_12(VERTEX<Person> personId, STRING tagClassName
         SELECT f
         FROM Start:s -(KNOWS:e)- Person:f;
 
-    _ =
+    Unused3 =
         SELECT t
         FROM Friends:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:comment
                        -(REPLY_OF>:e2)- Post:post -(HAS_TAG>:e3)- Tag:t

@@ -17,7 +17,7 @@ CREATE QUERY interactive_complex_6(VERTEX<Person> personId, STRING tagName) FOR 
 
     Friends = Hop1 UNION Hop2;
 
-    _ = SELECT t FROM Tag:t WHERE t.name == tagName POST-ACCUM t.@isKnownTag = true;
+    Unused1 = SELECT t FROM Tag:t WHERE t.name == tagName POST-ACCUM t.@isKnownTag = true;
 
     Posts =
         SELECT m FROM Friends:p -(POST_HAS_CREATOR_REVERSE>:e)- Post:m;

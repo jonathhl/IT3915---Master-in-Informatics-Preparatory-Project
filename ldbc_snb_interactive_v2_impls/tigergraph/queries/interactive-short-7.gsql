@@ -13,8 +13,8 @@ CREATE QUERY interactive_short_7(STRING messageId) FOR GRAPH ldbc_snb_tigergraph
   Posts    = to_vertex_set(messageId, "Post");
   Comments = to_vertex_set(messageId, "Comment");
 
-  _ = SELECT a FROM Posts:m    -(POST_HAS_CREATOR>:e)-    Person:a ACCUM @@originalAuthor += a;
-  _ = SELECT a FROM Comments:m -(COMMENT_HAS_CREATOR>:e)- Person:a ACCUM @@originalAuthor += a;
+  Unused1 = SELECT a FROM Posts:m    -(POST_HAS_CREATOR>:e)-    Person:a ACCUM @@originalAuthor += a;
+  Unused2 = SELECT a FROM Comments:m -(COMMENT_HAS_CREATOR>:e)- Person:a ACCUM @@originalAuthor += a;
 
   Start = Posts UNION Comments;
 
@@ -27,7 +27,7 @@ CREATE QUERY interactive_short_7(STRING messageId) FOR GRAPH ldbc_snb_tigergraph
         c.@authorFirstName += p.firstName,
         c.@authorLastName  += p.lastName;
 
-  _ =
+  Unused3 =
     SELECT a
     FROM Replies:c -(COMMENT_HAS_CREATOR>:e)- Person:p -(KNOWS:e2)- Person:a
     WHERE @@originalAuthor.contains(a)

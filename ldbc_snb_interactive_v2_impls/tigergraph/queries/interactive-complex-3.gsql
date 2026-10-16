@@ -16,7 +16,7 @@ CREATE QUERY interactive_complex_3(VERTEX<Person> personId, STRING countryXName,
 
     CountriesXY = SELECT ctry FROM Country:ctry WHERE ctry.name == countryXName OR ctry.name == countryYName;
 
-    _ =
+    Unused1 =
         SELECT city
         FROM CountriesXY:ctry -(IS_PART_OF_REVERSE>:e)- City:city
         POST-ACCUM city.@isExcludedCity = true;
@@ -34,14 +34,14 @@ CREATE QUERY interactive_complex_3(VERTEX<Person> personId, STRING countryXName,
         SELECT f FROM Friends:f -(PERSON_IS_LOCATED_IN>:e)- City:city
         WHERE city.@isExcludedCity == false;
 
-    _ =
+    Unused2 =
         SELECT m FROM FriendCandidates:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:m -(MESSAGE_IS_LOCATED_IN>:e2)- Country:ctry
         WHERE m.creationDate >= startDate AND m.creationDate < endDate
           AND (ctry.name == countryXName OR ctry.name == countryYName)
         ACCUM f.@xCount += CASE WHEN ctry.name == countryXName THEN 1 ELSE 0 END,
               f.@yCount += CASE WHEN ctry.name == countryYName THEN 1 ELSE 0 END;
 
-    _ =
+    Unused3 =
         SELECT m FROM FriendCandidates:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m -(MESSAGE_IS_LOCATED_IN>:e2)- Country:ctry
         WHERE m.creationDate >= startDate AND m.creationDate < endDate
           AND (ctry.name == countryXName OR ctry.name == countryYName)

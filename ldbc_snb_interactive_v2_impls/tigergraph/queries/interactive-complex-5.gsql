@@ -22,7 +22,7 @@ CREATE QUERY interactive_complex_5(VERTEX<Person> personId, INT minDate) FOR GRA
         WHERE e.creationDate > minDate
         ACCUM forum.@members += p;
 
-    _ =
+    Unused1 =
         SELECT post
         FROM ForumMembers:forum -(CONTAINER_OF>:e)- Post:post -(POST_HAS_CREATOR>:e2)- Person:creator
         WHERE forum.@members.contains(creator)

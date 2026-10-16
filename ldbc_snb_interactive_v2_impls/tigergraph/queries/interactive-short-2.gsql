@@ -63,7 +63,7 @@ CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tig
         ACCUM n.@origins += c.@origins;
   END;
 
-  _ =
+  Unused1 =
     SELECT author
     FROM RootPosts:p -(POST_HAS_CREATOR>:e)- Person:author
     ACCUM

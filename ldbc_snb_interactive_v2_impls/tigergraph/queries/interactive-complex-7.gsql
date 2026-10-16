@@ -38,7 +38,7 @@ CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
             liker.@messageContent   = liker.@latestLike.top().msgContent,
             liker.@minutesLatency   = (liker.@latestLike.top().likeTime - liker.@latestLike.top().msgCreationDate) / 60000;
 
-    _ =
+    Unused1 =
         SELECT liker FROM Likers:liker -(KNOWS:e)- Person:p
         WHERE p == personId
         ACCUM liker.@knowsPerson += true;

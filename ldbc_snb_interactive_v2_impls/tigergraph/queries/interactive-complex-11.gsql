@@ -22,7 +22,7 @@ CREATE QUERY interactive_complex_11(VERTEX<Person> personId, STRING countryName,
 
     Friends = Hop1 UNION Hop2;
 
-    _ =
+    Unused1 =
         SELECT co FROM Friends:f -(WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:country
         WHERE country.name == countryName AND e.workFrom < workFromYear
         ACCUM @@topReferrals += JobRef_Tuple(f.id, f.firstName, f.lastName, co.name, e.workFrom);

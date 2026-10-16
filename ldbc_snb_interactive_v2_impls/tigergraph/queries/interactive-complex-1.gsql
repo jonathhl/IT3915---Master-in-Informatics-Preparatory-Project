@@ -37,15 +37,15 @@ CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FO
         ORDER BY f.@distance ASC, f.lastName ASC, f.id ASC
         LIMIT 20;
 
-    _ =
+    Unused1 =
         SELECT c FROM Friends:f -(PERSON_IS_LOCATED_IN>:e)- City:c
         ACCUM f.@cityName += c.name;
 
-    _ =
+    Unused2 =
         SELECT u FROM Friends:f -(STUDY_AT>:e)- University:u -(UNIVERSITY_IS_LOCATED_IN>:e2)- City:uc
         ACCUM f.@studyAt += Organization_Tuple(u.name, e.classYear, uc.name);
 
-    _ =
+    Unused3 =
         SELECT co FROM Friends:f -(WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:ctry
         ACCUM f.@workAt += Organization_Tuple(co.name, e.workFrom, ctry.name);
 

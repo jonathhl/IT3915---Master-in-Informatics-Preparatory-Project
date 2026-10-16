@@ -1,25 +1,25 @@
 // Uniqueness is declared inline as PRIMARY_ID, not as a separate constraint statement.
 // primary_id_as_attribute makes the id readable as v.id in queries
-CREATE VERTEX Continent  (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
-CREATE VERTEX Country    (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
-CREATE VERTEX City       (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
+CREATE VERTEX Continent  (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
+CREATE VERTEX Country    (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
+CREATE VERTEX City       (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
 
-CREATE VERTEX University (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
-CREATE VERTEX Company    (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
+CREATE VERTEX University (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
+CREATE VERTEX Company    (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
 
-CREATE VERTEX Tag        (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
-CREATE VERTEX TagClass   (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true";
+CREATE VERTEX Tag        (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
+CREATE VERTEX TagClass   (PRIMARY_ID id UINT, name STRING, url STRING) WITH primary_id_as_attribute="true"
 
 CREATE VERTEX Person (PRIMARY_ID id UINT, firstName STRING, lastName STRING,
                       gender STRING, birthday INT, creationDate INT,
                       locationIP STRING, browserUsed STRING,
-                      speaks SET<STRING>, email SET<STRING>) WITH primary_id_as_attribute="true";
+                      speaks SET<STRING>, email SET<STRING>) WITH primary_id_as_attribute="true"
 
-CREATE VERTEX Forum (PRIMARY_ID id UINT, title STRING, creationDate INT) WITH primary_id_as_attribute="true";
+CREATE VERTEX Forum (PRIMARY_ID id UINT, title STRING, creationDate INT) WITH primary_id_as_attribute="true"
 
 CREATE VERTEX Post (PRIMARY_ID id UINT, creationDate INT, locationIP STRING, browserUsed STRING,
                     language STRING, content STRING, length INT, imageFile STRING)
-                    WITH primary_id_as_attribute="true";
+                    WITH primary_id_as_attribute="true"
 CREATE VERTEX Comment (PRIMARY_ID id UINT, creationDate INT, locationIP STRING, browserUsed STRING,
                     content STRING, length INT)
-                    WITH primary_id_as_attribute="true";
+                    WITH primary_id_as_attribute="true"

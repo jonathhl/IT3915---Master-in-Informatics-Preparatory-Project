@@ -17,7 +17,7 @@ CREATE QUERY interactive_update_7(
 
     INSERT INTO EDGE COMMENT_HAS_CREATOR VALUES (commentId, authorPersonId);
 
-    IF replyToPostId != -1 THEN
+    IF replyToPostId != 0 THEN
         INSERT INTO EDGE REPLY_OF VALUES (commentId Comment, replyToPostId Post);
     ELSE
         INSERT INTO EDGE REPLY_OF VALUES (commentId Comment, replyToCommentId Comment);

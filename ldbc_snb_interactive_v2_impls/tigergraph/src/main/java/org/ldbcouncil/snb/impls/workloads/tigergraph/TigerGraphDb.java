@@ -912,7 +912,7 @@ public class TigerGraphDb extends BaseDb<TigerGraphQueryStore>
         @Override
         public Map<String, Object> getParameters( LdbcInsert7AddComment operation )
         {
-            // replyToPostId or replyToCommentId is -1, depending on whether the comment replies to a post or a comment
+            // replyToPostId or replyToCommentId is 0, depending on whether the comment replies to a post or a comment
             return ImmutableMap.<String, Object>builder()
                                .put( "commentId", operation.getCommentId() )
                                .put( "creationDate", operation.getCreationDate().getTime() )

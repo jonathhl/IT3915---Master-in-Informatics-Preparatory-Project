@@ -101,6 +101,12 @@ public class TigerGraphDbConnectionState<TDbQueryStore extends QueryStore> exten
             throw new DbException( "Query " + queryName + " returned HTTP " + response.statusCode() + " without JSON: " + response.body(), e );
         }
 
+        final Object message = json.get( "message" );
+        if ( message instanceof String && ((String) message).startsWith( "Failed to convert user vertex id" ) )
+        {
+            return new ArrayList<>();
+        }
+
         if ( Boolean.TRUE.equals( json.get( "error" ) ) || response.statusCode() >= 400 )
         {
             throw new DbException( "Query " + queryName + " failed (HTTP " + response.statusCode() + "): " + json.get( "message" ) );

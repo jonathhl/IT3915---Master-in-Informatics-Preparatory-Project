@@ -4,8 +4,12 @@
 //
 CREATE QUERY interactive_short_5(STRING messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    Posts    = to_vertex_set(messageId, "Post");
-    Comments = to_vertex_set(messageId, "Comment");
+    SetAccum<STRING> @@messageIds;    // to_vertex_set only takes a set of ids
+
+    @@messageIds += messageId;
+
+    Posts    = to_vertex_set(@@messageIds, "Post");
+    Comments = to_vertex_set(@@messageIds, "Comment");
 
     PostCreator    = SELECT p FROM Posts:m    -(POST_HAS_CREATOR>:e)-    Person:p;
     CommentCreator = SELECT p FROM Comments:m -(COMMENT_HAS_CREATOR>:e)- Person:p;

@@ -12,7 +12,7 @@ CREATE QUERY interactive_complex_8(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
 
     Messages =
         SELECT m
-        FROM Start:s -(POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>:e)- (Post|Comment):m;
+        FROM Start:s -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e)- (Post|Comment):m;
 
     // Replies to a message are always comments
     Replies =

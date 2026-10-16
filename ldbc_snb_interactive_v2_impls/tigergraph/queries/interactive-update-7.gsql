@@ -12,7 +12,7 @@ CREATE QUERY interactive_update_7(
     SET<INT> tagIds
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    INSERT INTO VERTEX Comment VALUES
+    INSERT INTO Comment VALUES
       (commentId, creationDate, locationIP, browserUsed, content, length);
 
     INSERT INTO EDGE COMMENT_HAS_CREATOR VALUES (commentId, authorPersonId);

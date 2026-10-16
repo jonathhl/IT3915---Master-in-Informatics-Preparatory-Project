@@ -1,5 +1,5 @@
 CREATE QUERY interactive_delete_6(VERTEX<Post> postId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
-    Thread   = {postId};
+    Thread (Post|Comment) = {postId};
 
     Frontier = SELECT m FROM Thread:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
     WHILE Frontier.size() > 0 DO

@@ -6,14 +6,17 @@ CREATE QUERY interactive_short_4(STRING messageId) FOR GRAPH ldbc_snb_tigergraph
 
     MaxAccum<INT>    @created;
     MaxAccum<STRING> @content;
+    SetAccum<STRING> @@messageIds;    // to_vertex_set only takes a set of ids
 
-    Posts = to_vertex_set(messageId, "Post");
+    @@messageIds += messageId;
+
+    Posts = to_vertex_set(@@messageIds, "Post");
     Posts =
         SELECT m FROM Posts:m
         POST-ACCUM m.@created = m.creationDate,
                    m.@content = CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END;
 
-    Comments = to_vertex_set(messageId, "Comment");
+    Comments = to_vertex_set(@@messageIds, "Comment");
     Comments =
         SELECT m FROM Comments:m
         POST-ACCUM m.@created = m.creationDate,

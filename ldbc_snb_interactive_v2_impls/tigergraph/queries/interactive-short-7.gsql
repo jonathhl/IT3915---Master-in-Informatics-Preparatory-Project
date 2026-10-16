@@ -9,9 +9,12 @@ CREATE QUERY interactive_short_7(STRING messageId) FOR GRAPH ldbc_snb_tigergraph
   MaxAccum<STRING>            @authorFirstName;
   MaxAccum<STRING>            @authorLastName;
   SetAccum<VERTEX<Person>>    @@originalAuthor;
+  SetAccum<STRING>            @@messageIds;    // to_vertex_set only takes a set of ids
 
-  Posts    = to_vertex_set(messageId, "Post");
-  Comments = to_vertex_set(messageId, "Comment");
+  @@messageIds += messageId;
+
+  Posts    = to_vertex_set(@@messageIds, "Post");
+  Comments = to_vertex_set(@@messageIds, "Comment");
 
   Unused1 = SELECT a FROM Posts:m    -(POST_HAS_CREATOR>:e)-    Person:a ACCUM @@originalAuthor += a;
   Unused2 = SELECT a FROM Comments:m -(COMMENT_HAS_CREATOR>:e)- Person:a ACCUM @@originalAuthor += a;

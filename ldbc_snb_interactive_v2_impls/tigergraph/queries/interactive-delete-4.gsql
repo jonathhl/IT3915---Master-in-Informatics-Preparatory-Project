@@ -4,7 +4,7 @@ CREATE QUERY interactive_delete_4(VERTEX<Forum> forumId) FOR GRAPH ldbc_snb_tige
 
     Posts = SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Post:m;
 
-    Thread   = Posts;
+    Thread (Post|Comment) = Posts;
     Frontier = SELECT m FROM Posts:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
     WHILE Frontier.size() > 0 DO
         Thread   = Thread UNION Frontier;

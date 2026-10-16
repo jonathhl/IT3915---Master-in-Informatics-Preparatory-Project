@@ -17,7 +17,7 @@ CREATE QUERY interactive_update_1(
     LIST<INT>    workAtWorkFromYears
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-  INSERT INTO VERTEX Person VALUES
+  INSERT INTO Person VALUES
       (personId, personFirstName, personLastName, gender, birthday, creationDate,
        locationIP, browserUsed, languages, emails);
 

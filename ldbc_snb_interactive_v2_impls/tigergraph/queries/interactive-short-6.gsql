@@ -7,9 +7,12 @@ CREATE QUERY interactive_short_6(STRING messageId) FOR GRAPH ldbc_snb_tigergraph
   MaxAccum<INT>    @modId;
   MaxAccum<STRING> @modFirstName;
   MaxAccum<STRING> @modLastName;
+  SetAccum<STRING> @@messageIds;    // to_vertex_set only takes a set of ids
 
-  Posts    = to_vertex_set(messageId, "Post");
-  Comments = to_vertex_set(messageId, "Comment");
+  @@messageIds += messageId;
+
+  Posts    = to_vertex_set(@@messageIds, "Post");
+  Comments = to_vertex_set(@@messageIds, "Comment");
 
   // Walk up the reply chain until it reaches its post
   WHILE Posts.size() == 0 AND Comments.size() > 0 DO

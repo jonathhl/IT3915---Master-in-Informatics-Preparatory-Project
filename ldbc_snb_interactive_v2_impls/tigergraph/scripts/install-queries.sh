@@ -25,5 +25,14 @@ if [ "${#FAILED_QUERIES[@]}" -ne 0 ]; then
 fi
 
 echo "Installing queries (this can take several minutes)"
-run_gsql -g ${TIGERGRAPH_GRAPH_NAME} "INSTALL QUERY ALL"
+# Not run_gsql: that holds all output back until the install finishes, so progress is streamed here instead
+INSTALL_LOG=$(mktemp)
+tg_gsql -g ${TIGERGRAPH_GRAPH_NAME} "INSTALL QUERY ALL" 2>&1 | tee "${INSTALL_LOG}"
+# Success is read from the summary line, as it always contains the word "failed" (e.g. "failed: 0")
+if ! grep -qE "Query installation summary.*failed: 0\." "${INSTALL_LOG}"; then
+    echo "Query installation did not report 'failed: 0', see the output above."
+    rm -f "${INSTALL_LOG}"
+    exit 1
+fi
+rm -f "${INSTALL_LOG}"
 echo "Queries installed."

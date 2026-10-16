@@ -111,9 +111,9 @@ if [ ! -d "${TIGERGRAPH_CSV_DIR}" ]; then
   echo "Uncompressed copy missing — creating it from ${CYPHER_CSV_DIR}"
   cp -r "${CYPHER_CSV_DIR}" "${TIGERGRAPH_CSV_DIR}"
   find "${TIGERGRAPH_CSV_DIR}" -type f -name "*.csv.gz" -exec gunzip {} +
-  # Spark's checksum files no longer match the decompressed files
-  find "${TIGERGRAPH_CSV_DIR}" -type f -name ".*.crc" -delete
 fi
+
+find "${TIGERGRAPH_CSV_DIR}" -type f \( -name ".*.crc" -o -empty \) -delete
 
 for dir in "${IMPLS_DIR}/parameters-sf${SF}" "${IMPLS_DIR}/update-streams-sf${SF}"; do
   if [ ! -d "${dir}" ] || [ -z "$(ls -A "${dir}")" ]; then

@@ -31,6 +31,31 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
     ListAccum<INT>   @@personIdsInPath;
     SumAccum<FLOAT>  @@pathWeight;
 
+    OrAccum<BOOL>    @seenFrom1;
+    OrAccum<BOOL>    @seenFrom2;
+    OrAccum<BOOL>    @@pathExists;
+
+    Side1 = {person1Id};
+    Side1 = SELECT s FROM Side1:s POST-ACCUM s.@seenFrom1 = true;
+    Side2 = {person2Id};
+    Side2 = SELECT s FROM Side2:s
+            POST-ACCUM s.@seenFrom2 = true,
+                       IF s.@seenFrom1 == true THEN @@pathExists += true END;
+
+    WHILE @@pathExists == false AND Side1.size() > 0 AND Side2.size() > 0 DO
+        IF Side1.size() <= Side2.size() THEN
+            Side1 = SELECT c FROM Side1:p -(KNOWS:e)- Person:c
+                    WHERE c.@seenFrom1 == false
+                    POST-ACCUM c.@seenFrom1 = true,
+                               IF c.@seenFrom2 == true THEN @@pathExists += true END;
+        ELSE
+            Side2 = SELECT c FROM Side2:p -(KNOWS:e)- Person:c
+                    WHERE c.@seenFrom2 == false
+                    POST-ACCUM c.@seenFrom2 = true,
+                               IF c.@seenFrom1 == true THEN @@pathExists += true END;
+        END;
+    END;
+
     Start = {person1Id};
     Start = SELECT s FROM Start:s
             POST-ACCUM s.@reached = true, s.@dist = 0, s.@hops = 0, s.@parentId = -1;
@@ -38,27 +63,28 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
     // Shortest path search over positive weights: expand the persons whose distance improved,
     // until nothing improves (or nothing can beat the best path to person2 found so far)
     Frontier = Start;
-    WHILE Frontier.size() > 0 DO
+    WHILE @@pathExists == true AND Frontier.size() > 0 DO
 
         ToCount = SELECT p FROM Frontier:p
                   WHERE p.@interactionsCounted == false
                   POST-ACCUM p.@interactionsCounted = true;
 
         // p's message replies to c's message
-        _ = SELECT c FROM ToCount:p -(HAS_CREATOR_REVERSE>:e1)- Message:m1 -(REPLY_OF>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:c
+        Unused1 = SELECT c FROM ToCount:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -((POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>):e3)- Person:c
             ACCUM p.@interactions += (c -> 1);
 
         // c's message replies to p's message
-        _ = SELECT c FROM ToCount:p -(HAS_CREATOR_REVERSE>:e1)- Message:m1 -(REPLY_OF_REVERSE>:e2)- Message:m2 -(HAS_CREATOR>:e3)- Person:c
+        Unused2 = SELECT c FROM ToCount:p -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
             ACCUM p.@interactions += (c -> 1);
 
         Frontier =
             SELECT c FROM Frontier:p -(KNOWS:e)- Person:c
-            WHERE @@targetReached == false OR p.@dist < @@targetDist
+            WHERE p.@interactions.get(c) > 0
+              AND (@@targetReached == false OR p.@dist < @@targetDist)
             ACCUM c.@candidate += Candidate_Tuple(
                       p.@dist + CASE WHEN round(40 - sqrt(p.@interactions.get(c))) > 1
                                      THEN round(40 - sqrt(p.@interactions.get(c)))
-                                     ELSE 1 END,
+                                     ELSE 1.0 END,
                       p.id,
                       p.@hops + 1)
             POST-ACCUM
@@ -73,14 +99,14 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
                 c.@candidate.clear()
             HAVING c.@improved == true;
 
-        _ = SELECT t FROM Frontier:t
+        Unused3 = SELECT t FROM Frontier:t
             WHERE t == person2Id
             POST-ACCUM @@targetReached += true, @@targetDist += t.@dist;
     END;
 
     // Walk back from person2 to person1 along the parent ids
-    Target  = {person2Id};
-    Reached = SELECT t FROM Target:t
+    Person2Set = {person2Id};
+    Reached = SELECT t FROM Person2Set:t
               WHERE t.@reached == true
               POST-ACCUM @@steps += Step_Tuple(t.@hops, t.id), @@pathWeight += t.@dist;
 

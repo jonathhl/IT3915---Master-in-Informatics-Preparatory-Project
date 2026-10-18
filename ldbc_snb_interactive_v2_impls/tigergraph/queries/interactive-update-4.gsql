@@ -6,7 +6,7 @@ CREATE QUERY interactive_update_4(
     SET<INT> tagIds
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    INSERT INTO VERTEX Forum VALUES
+    INSERT INTO Forum VALUES
       (forumId, forumTitle, creationDate);
     
     INSERT INTO EDGE HAS_MODERATOR VALUES (forumId, moderatorPersonId);

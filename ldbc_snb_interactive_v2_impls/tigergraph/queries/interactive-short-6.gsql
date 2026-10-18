@@ -2,30 +2,29 @@
 //
 // :params { messageId: 206158431836 }
 //
-CREATE QUERY interactive_short_6(VERTEX<Message> messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_short_6(STRING messageId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
   MaxAccum<INT>    @modId;
   MaxAccum<STRING> @modFirstName;
   MaxAccum<STRING> @modLastName;
-  OrAccum<BOOL>    @@atRoot;
+  SetAccum<STRING> @@messageIds;    // to_vertex_set only takes a set of ids
 
-  Current = {messageId};
+  @@messageIds += messageId;
 
-  _ = SELECT c FROM Current:c WHERE c.messageType == "Post" ACCUM @@atRoot += true;
+  Posts    = to_vertex_set(@@messageIds, "Post");
+  Comments = to_vertex_set(@@messageIds, "Comment");
 
-  WHILE @@atRoot == false AND Current.size() > 0 DO
-      Current =
-        SELECT next
-        FROM Current:c -(REPLY_OF>:e)- Message:next;
-
-      _ = SELECT c FROM Current:c WHERE c.messageType == "Post" ACCUM @@atRoot += true;
+  // Walk up the reply chain until it reaches its post
+  WHILE Posts.size() == 0 AND Comments.size() > 0 DO
+      Posts    = SELECT p FROM Comments:c -(REPLY_OF>:e)- Post:p;
+      Comments = SELECT n FROM Comments:c -(REPLY_OF>:e)- Comment:n;
   END;
 
   Forums =
     SELECT f
-    FROM Current:p -(CONTAINER_OF_REVERSE>:e)- Forum:f;
+    FROM Posts:p -(CONTAINER_OF_REVERSE>:e)- Forum:f;
 
-  _ =
+  Unused1 =
     SELECT mod
     FROM Forums:f -(HAS_MODERATOR>:e)- Person:mod
     ACCUM

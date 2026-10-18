@@ -12,20 +12,20 @@ CREATE QUERY interactive_update_7(
     SET<INT> tagIds
 ) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    INSERT INTO VERTEX Message VALUES
-      (commentId, "Comment", creationDate, locationIP, browserUsed, "", content, length, "");
+    INSERT INTO Comment VALUES
+      (commentId, creationDate, locationIP, browserUsed, content, length);
 
-    INSERT INTO EDGE HAS_CREATOR VALUES (commentId, authorPersonId);
+    INSERT INTO EDGE COMMENT_HAS_CREATOR VALUES (commentId, authorPersonId);
 
-    IF replyToPostId != -1 THEN
-        INSERT INTO EDGE REPLY_OF VALUES (commentId, replyToPostId);
+    IF replyToPostId != 0 THEN
+        INSERT INTO EDGE REPLY_OF VALUES (commentId Comment, replyToPostId Post);
     ELSE
-        INSERT INTO EDGE REPLY_OF VALUES (commentId, replyToCommentId);
+        INSERT INTO EDGE REPLY_OF VALUES (commentId Comment, replyToCommentId Comment);
     END;
 
-    INSERT INTO EDGE MESSAGE_IS_LOCATED_IN VALUES (commentId, countryId);
+    INSERT INTO EDGE MESSAGE_IS_LOCATED_IN VALUES (commentId Comment, countryId Country);
 
     FOREACH tagId IN tagIds DO
-        INSERT INTO EDGE HAS_TAG VALUES (commentId, tagId);
+        INSERT INTO EDGE HAS_TAG VALUES (commentId Comment, tagId Tag);
     END;
 }

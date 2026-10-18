@@ -8,6 +8,9 @@ CREATE QUERY interactive_complex_9(VERTEX<Person> personId, INT maxDate) FOR GRA
     MaxAccum<INT>    @creatorId;
     MaxAccum<STRING> @creatorFirstName;
     MaxAccum<STRING> @creatorLastName;
+    MaxAccum<INT>    @msgId;
+    MaxAccum<INT>    @created;
+    MaxAccum<STRING> @content;
 
     Start = {personId};
     Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
@@ -18,19 +21,44 @@ CREATE QUERY interactive_complex_9(VERTEX<Person> personId, INT maxDate) FOR GRA
 
     Friends = Hop1 UNION Hop2;
 
-    Result =
-        SELECT m FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:m
+    // The 20 most recent of each type; the overall top 20 is contained in their union
+    Posts =
+        SELECT m FROM Friends:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:m
         WHERE m.creationDate < maxDate
         ACCUM m.@creatorId += f.id, m.@creatorFirstName += f.firstName, m.@creatorLastName += f.lastName
         ORDER BY m.creationDate DESC, m.id ASC
         LIMIT 20;
+    Posts =
+        SELECT m FROM Posts:m
+        POST-ACCUM m.@msgId   = m.id,
+                   m.@created = m.creationDate,
+                   m.@content = CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END;
+
+    Comments =
+        SELECT m FROM Friends:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m
+        WHERE m.creationDate < maxDate
+        ACCUM m.@creatorId += f.id, m.@creatorFirstName += f.firstName, m.@creatorLastName += f.lastName
+        ORDER BY m.creationDate DESC, m.id ASC
+        LIMIT 20;
+    Comments =
+        SELECT m FROM Comments:m
+        POST-ACCUM m.@msgId   = m.id,
+                   m.@created = m.creationDate,
+                   m.@content = m.content;
+
+    Candidates = Posts UNION Comments;
+
+    Result =
+        SELECT m FROM Candidates:m
+        ORDER BY m.@created DESC, m.@msgId ASC
+        LIMIT 20;
 
     PRINT Result[
-        Result.@creatorId                                                           AS personId,
-        Result.@creatorFirstName                                                    AS personFirstName,
-        Result.@creatorLastName                                                     AS personLastName,
-        Result.id                                                                   AS messageId,
-        CASE WHEN Result.content != "" THEN Result.content ELSE Result.imageFile END AS messageContent,
-        Result.creationDate                                                         AS messageCreationDate
+        Result.@creatorId           AS personId,
+        Result.@creatorFirstName    AS personFirstName,
+        Result.@creatorLastName     AS personLastName,
+        Result.@msgId               AS messageId,
+        Result.@content             AS messageContent,
+        Result.@created             AS messageCreationDate
     ];
 }

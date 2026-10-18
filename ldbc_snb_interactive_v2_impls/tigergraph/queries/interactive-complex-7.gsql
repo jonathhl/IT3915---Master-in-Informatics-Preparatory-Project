@@ -16,20 +16,29 @@ CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
 
     Start = {personId};
 
-    Messages = SELECT m FROM Start:s -(HAS_CREATOR_REVERSE>:e)- Message:m;
+    Posts    = SELECT m FROM Start:s -(POST_HAS_CREATOR_REVERSE>:e)- Post:m;
+    Comments = SELECT m FROM Start:s -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m;
 
-    Likers =
-        SELECT liker FROM Messages:m -(LIKES_REVERSE>:e)- Person:liker
+    PostLikers =
+        SELECT liker FROM Posts:m -(LIKES_REVERSE>:e)- Person:liker
         ACCUM liker.@latestLike += Like_Tuple(e.creationDate, m.id,
                                               CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END,
-                                              m.creationDate)
+                                              m.creationDate);
+
+    CommentLikers =
+        SELECT liker FROM Comments:m -(LIKES_REVERSE>:e)- Person:liker
+        ACCUM liker.@latestLike += Like_Tuple(e.creationDate, m.id, m.content, m.creationDate);
+
+    Likers = PostLikers UNION CommentLikers;
+    Likers =
+        SELECT liker FROM Likers:liker
         POST-ACCUM
             liker.@likeCreationDate = liker.@latestLike.top().likeTime,
             liker.@messageId        = liker.@latestLike.top().msgId,
             liker.@messageContent   = liker.@latestLike.top().msgContent,
             liker.@minutesLatency   = (liker.@latestLike.top().likeTime - liker.@latestLike.top().msgCreationDate) / 60000;
 
-    _ =
+    Unused1 =
         SELECT liker FROM Likers:liker -(KNOWS:e)- Person:p
         WHERE p == personId
         ACCUM liker.@knowsPerson += true;

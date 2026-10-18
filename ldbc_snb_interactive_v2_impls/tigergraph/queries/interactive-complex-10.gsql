@@ -28,26 +28,25 @@ CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT birthdayMonth) 
            OR (month(epoch_to_datetime(f.birthday / 1000)) == (birthdayMonth % 12) + 1
                AND day(epoch_to_datetime(f.birthday / 1000)) < 22);
 
-    _ =
+    Unused1 =
         SELECT t FROM Start:p -(HAS_INTEREST>:e)- Tag:t
         POST-ACCUM t.@isPersonInterest = true;
 
     Posts =
-        SELECT post FROM Candidates:f -(HAS_CREATOR_REVERSE>:e)- Message:post
-        WHERE post.messageType == "Post"
+        SELECT post FROM Candidates:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:post
         ACCUM f.@postCount += 1;
 
-    _ =
+    Unused2 =
         SELECT t FROM Posts:post -(HAS_TAG>:e)- Tag:t
         WHERE t.@isPersonInterest == true
         ACCUM post.@hasCommonTag += true;
 
-    _ =
-        SELECT f FROM Posts:post -(HAS_CREATOR>:e)- Person:f
+    Unused3 =
+        SELECT f FROM Posts:post -(POST_HAS_CREATOR>:e)- Person:f
         WHERE post.@hasCommonTag == true
         ACCUM f.@commonPostCount += 1;
 
-    _ =
+    Unused4 =
         SELECT city FROM Candidates:f -(PERSON_IS_LOCATED_IN>:e)- City:city
         ACCUM f.@cityName += city.name;
 

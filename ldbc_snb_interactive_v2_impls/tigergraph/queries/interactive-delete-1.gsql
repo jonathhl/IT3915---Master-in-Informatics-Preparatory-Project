@@ -2,19 +2,21 @@ CREATE QUERY interactive_delete_1(VERTEX<Person> personId) FOR GRAPH ldbc_snb_ti
 
     Start = {personId};
 
-    Messages = SELECT m FROM Start:s -(HAS_CREATOR_REVERSE>:e)- Message:m;
+    Posts    = SELECT m FROM Start:s -(POST_HAS_CREATOR_REVERSE>:e)- Post:m;
+    Comments = SELECT m FROM Start:s -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m;
 
     PersonalForums =
         SELECT f FROM Start:s -(HAS_MODERATOR_REVERSE>:e)- Forum:f
         WHERE f.title LIKE "Album %" OR f.title LIKE "Wall %";
 
-    ForumPosts = SELECT m FROM PersonalForums:f -(CONTAINER_OF>:e)- Message:m;
+    ForumPosts = SELECT m FROM PersonalForums:f -(CONTAINER_OF>:e)- Post:m;
 
-    Thread   = Messages UNION ForumPosts;
-    Frontier = Thread;
+    Thread = Posts UNION Comments UNION ForumPosts;
+
+    Frontier = SELECT m FROM Thread:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
     WHILE Frontier.size() > 0 DO
-        Frontier = SELECT m FROM Frontier:parent -(REPLY_OF_REVERSE>:e)- Message:m;
-        Thread = Thread UNION Frontier;
+        Thread   = Thread UNION Frontier;
+        Frontier = SELECT m FROM Frontier:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
     END;
 
     // DEL 1: Remove person, its personal forums and message (sub)threads (deleting a vertex also deletes its edges)

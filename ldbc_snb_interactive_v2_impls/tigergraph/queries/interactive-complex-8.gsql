@@ -10,14 +10,16 @@ CREATE QUERY interactive_complex_8(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
 
     Start = {personId};
 
-    Messages = SELECT m FROM Start:s -(HAS_CREATOR_REVERSE>:e)- Message:m;
+    Messages =
+        SELECT m
+        FROM Start:s -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e)- (Post|Comment):m;
 
     // Replies to a message are always comments
     Replies =
-        SELECT c FROM Messages:m -(REPLY_OF_REVERSE>:e)- Message:c;
+        SELECT c FROM Messages:m -(REPLY_OF_REVERSE>:e)- Comment:c;
 
-    _ =
-        SELECT p FROM Replies:c -(HAS_CREATOR>:e)- Person:p
+    Unused1 =
+        SELECT p FROM Replies:c -(COMMENT_HAS_CREATOR>:e)- Person:p
         ACCUM c.@authorId += p.id, c.@authorFirstName += p.firstName, c.@authorLastName += p.lastName;
 
     Result =

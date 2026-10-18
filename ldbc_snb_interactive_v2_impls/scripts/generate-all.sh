@@ -127,6 +127,8 @@ cp -r out-sf${SF}/graphs/csv/bi/composite-projected-fk ${TIGERGRAPH_CSV_DIR}
 find ${TIGERGRAPH_CSV_DIR} -type f -name "*.csv.gz" -exec gunzip {} +
 # Spark's checksum files no longer match the decompressed files
 find ${TIGERGRAPH_CSV_DIR} -type f -name ".*.crc" -delete
+# Spark's _SUCCESS markers and empty partitions would be loaded as empty lines
+find ${TIGERGRAPH_CSV_DIR} -type f -empty -delete
 
 
 echo "==================== Generate data for Postgres =================="

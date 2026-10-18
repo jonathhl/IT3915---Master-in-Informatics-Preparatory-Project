@@ -22,9 +22,8 @@ public class TigerGraphConverter extends Converter {
         for (Map.Entry<String, Object> parameter : parameters.entrySet()) {
             final Object value = parameter.getValue();
             if (value == null) {
-                continue;
-            }
-            if (value instanceof Collection) {
+                joiner.add(encode(parameter.getKey()) + "=");
+            } else if (value instanceof Collection) {
                 for (Object element : (Collection<?>) value) {
                     joiner.add(encode(parameter.getKey()) + "=" + encode(String.valueOf(element)));
                 }

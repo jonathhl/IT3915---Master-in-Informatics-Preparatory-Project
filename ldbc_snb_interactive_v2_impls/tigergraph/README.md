@@ -6,10 +6,10 @@ This extension has been developed as a part of a preparatory project for a maste
 
 ## Setup
 
-The recommended environment is that the benchmark scripts (Bash) and the LDBC driver (Java 8) run on the host machine, while the TigerGraph database must run in a Docker container. Therefore, the requirements are as follows:
+The recommended environment is that the benchmark scripts (Bash) and the LDBC driver (Java 17) run on the host machine, while the TigerGraph database must run in a Docker container. Therefore, the requirements are as follows:
 
 * Bash
-* Java 8
+* Java 17 (the TigerGraph connector uses `java.net.http` and is compiled with `--release 17`)
 * Docker 19+
 * Enough free space in the directory `${TIGERGRAPH_CONTAINER_ROOT}` (its default value is specified in `scripts/vars.sh`)
 * Enough free space in the Docker directory `var/lib/docker`
@@ -21,7 +21,8 @@ The default environment variables (e.g. TigerGraph version, container name, etc.
 
 ## Generating the data set
 
-The TigerGraph implementation expects the data to be in `composite-projected-fk` CSV layout, without headers and with quoted fields, with the datetimes serialized as epoch milliseconds.
+The TigerGraph implementation expects the data to be in `composite-projected-fk-uncompressed` (the `composite-projected-fk` CSV layout, uncompressed), without headers and with quoted fields, with the datetimes serialized as epoch milliseconds.
+The simplest way to produce it, together with the substitution parameters and update streams, is the repository-wide `scripts/generate-all.sh`, which writes it to `out-sf${SF}/graphs/csv/bi/composite-projected-fk-uncompressed/`.
 To generate data that conforms to this requirement, run Datagen with the `--explode-edges`, `--epoch-millis`, and the `--format-options header=false,quoteAll=true` options.
 TigerGraph cannot load gzip-compressed files, so the initial load needs uncompressed CSV. Batches will be generated and loaded continously from generated parquet files.
 
@@ -46,16 +47,17 @@ tools/run.py \
     --explode-edges \
     --epoch-millis \
     --format-options header=false,quoteAll=true
+mv out-sf${SF}/graphs/csv/bi/composite-projected-fk out-sf${SF}/graphs/csv/bi/composite-projected-fk-uncompressed
 ```
 
 ## Loading the data
 
-1. Set the `${TIGERGRAPH_CSV_MOUNT}` environment variable.
+1. Set the `${TIGERGRAPH_CSV_DIR}` environment variable.
 
     * To use a locally generated data set, set the `${LDBC_SNB_DATAGEN_DIR}` and `${SF}` environment variables and run:
 
         ```bash
-        export TIGERGRAPH_CSV_MOUNT=${LDBC_SNB_DATAGEN_DIR}/out-sf${SF}/graphs/csv/bi/composite-projected-fk/
+        export TIGERGRAPH_CSV_DIR=${LDBC_SNB_DATAGEN_DIR}/out-sf${SF}/graphs/csv/bi/composite-projected-fk-uncompressed/
         ```
 
         Or, simply run:
@@ -93,4 +95,4 @@ driver/benchmark.sh
 
 ## Predefined scripts (optional)
 
-The previously mentioned steps guide you through generating the data, building the database and running the benchmark from scratch with your preferred configurations. If you want to just run a single predefined script, then first run `setup-ldbc-native.sh`, followed by `setup-tigergraph-gsql-native.sh`. As a default, scaling factor (SF) has been set to 1 to not accidentally start a large build phase.
+The previously mentioned steps guide you through generating the data, building the database and running the benchmark from scratch with your preferred configurations. If you want to just run a single predefined script, then first run `setup-ldbc-native.sh`, then generate the data with `scripts/generate-all.sh` (see `setup-ldbc-native-commands.txt`), and finally run `setup-tigergraph-gsql-native.sh`. The latter builds the connector, loads the data, smoke-tests the REST endpoint and takes a backup. Its scale factor (SF) is set at the top of the script and defaults to 3, matching `setup-neo4j-cypher-native.sh`, so the two systems are benchmarked on the same data set.

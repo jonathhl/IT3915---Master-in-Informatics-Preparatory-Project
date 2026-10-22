@@ -1,0 +1,410 @@
+{
+  "all_metrics" : [ {
+    "name" : "LdbcQuery1",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 317.0,
+      "min" : 284,
+      "max" : 350,
+      "25th_percentile" : 284,
+      "50th_percentile" : 284,
+      "75th_percentile" : 350,
+      "90th_percentile" : 350,
+      "95th_percentile" : 350,
+      "99th_percentile" : 350,
+      "99.9th_percentile" : 350,
+      "std_dev" : 33.0
+    }
+  }, {
+    "name" : "LdbcQuery10",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 846.5,
+      "min" : 784,
+      "max" : 909,
+      "25th_percentile" : 784,
+      "50th_percentile" : 784,
+      "75th_percentile" : 909,
+      "90th_percentile" : 909,
+      "95th_percentile" : 909,
+      "99th_percentile" : 909,
+      "99.9th_percentile" : 909,
+      "std_dev" : 62.5
+    }
+  }, {
+    "name" : "LdbcQuery11",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 27.5,
+      "min" : 26,
+      "max" : 29,
+      "25th_percentile" : 26,
+      "50th_percentile" : 26,
+      "75th_percentile" : 29,
+      "90th_percentile" : 29,
+      "95th_percentile" : 29,
+      "99th_percentile" : 29,
+      "99.9th_percentile" : 29,
+      "std_dev" : 1.5
+    }
+  }, {
+    "name" : "LdbcQuery12",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 292.5,
+      "min" : 274,
+      "max" : 311,
+      "25th_percentile" : 274,
+      "50th_percentile" : 274,
+      "75th_percentile" : 311,
+      "90th_percentile" : 311,
+      "95th_percentile" : 311,
+      "99th_percentile" : 311,
+      "99.9th_percentile" : 311,
+      "std_dev" : 18.5
+    }
+  }, {
+    "name" : "LdbcQuery13a",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 118.0,
+      "min" : 6,
+      "max" : 230,
+      "25th_percentile" : 6,
+      "50th_percentile" : 6,
+      "75th_percentile" : 230,
+      "90th_percentile" : 230,
+      "95th_percentile" : 230,
+      "99th_percentile" : 230,
+      "99.9th_percentile" : 230,
+      "std_dev" : 112.0
+    }
+  }, {
+    "name" : "LdbcQuery13b",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 227.0,
+      "min" : 214,
+      "max" : 240,
+      "25th_percentile" : 214,
+      "50th_percentile" : 214,
+      "75th_percentile" : 240,
+      "90th_percentile" : 240,
+      "95th_percentile" : 240,
+      "99th_percentile" : 240,
+      "99.9th_percentile" : 240,
+      "std_dev" : 13.0
+    }
+  }, {
+    "name" : "LdbcQuery14a",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 21927.0,
+      "min" : 27,
+      "max" : 43827,
+      "25th_percentile" : 27,
+      "50th_percentile" : 27,
+      "75th_percentile" : 43827,
+      "90th_percentile" : 43827,
+      "95th_percentile" : 43827,
+      "99th_percentile" : 43827,
+      "99.9th_percentile" : 43827,
+      "std_dev" : 21900.0
+    }
+  }, {
+    "name" : "LdbcQuery14b",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 45878.0,
+      "min" : 44970,
+      "max" : 46785,
+      "25th_percentile" : 44971,
+      "50th_percentile" : 44971,
+      "75th_percentile" : 46785,
+      "90th_percentile" : 46785,
+      "95th_percentile" : 46785,
+      "99th_percentile" : 46785,
+      "99.9th_percentile" : 46785,
+      "std_dev" : 907.0
+    }
+  }, {
+    "name" : "LdbcQuery2",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 289.5,
+      "min" : 288,
+      "max" : 291,
+      "25th_percentile" : 288,
+      "50th_percentile" : 288,
+      "75th_percentile" : 291,
+      "90th_percentile" : 291,
+      "95th_percentile" : 291,
+      "99th_percentile" : 291,
+      "99.9th_percentile" : 291,
+      "std_dev" : 1.5
+    }
+  }, {
+    "name" : "LdbcQuery4",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 276.5,
+      "min" : 274,
+      "max" : 279,
+      "25th_percentile" : 274,
+      "50th_percentile" : 274,
+      "75th_percentile" : 279,
+      "90th_percentile" : 279,
+      "95th_percentile" : 279,
+      "99th_percentile" : 279,
+      "99.9th_percentile" : 279,
+      "std_dev" : 2.5
+    }
+  }, {
+    "name" : "LdbcQuery5",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 9540.5,
+      "min" : 9319,
+      "max" : 9762,
+      "25th_percentile" : 9319,
+      "50th_percentile" : 9319,
+      "75th_percentile" : 9762,
+      "90th_percentile" : 9762,
+      "95th_percentile" : 9762,
+      "99th_percentile" : 9762,
+      "99.9th_percentile" : 9762,
+      "std_dev" : 221.5
+    }
+  }, {
+    "name" : "LdbcQuery7",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 31.5,
+      "min" : 18,
+      "max" : 45,
+      "25th_percentile" : 18,
+      "50th_percentile" : 18,
+      "75th_percentile" : 45,
+      "90th_percentile" : 45,
+      "95th_percentile" : 45,
+      "99th_percentile" : 45,
+      "99.9th_percentile" : 45,
+      "std_dev" : 13.5
+    }
+  }, {
+    "name" : "LdbcQuery8",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 29.5,
+      "min" : 25,
+      "max" : 34,
+      "25th_percentile" : 25,
+      "50th_percentile" : 25,
+      "75th_percentile" : 34,
+      "90th_percentile" : 34,
+      "95th_percentile" : 34,
+      "99th_percentile" : 34,
+      "99.9th_percentile" : 34,
+      "std_dev" : 4.5
+    }
+  }, {
+    "name" : "LdbcShortQuery1PersonProfile",
+    "unit" : "MILLISECONDS",
+    "count" : 28,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 28,
+      "mean" : 7.107142857142857,
+      "min" : 4,
+      "max" : 10,
+      "25th_percentile" : 6,
+      "50th_percentile" : 7,
+      "75th_percentile" : 8,
+      "90th_percentile" : 9,
+      "95th_percentile" : 9,
+      "99th_percentile" : 10,
+      "99.9th_percentile" : 10,
+      "std_dev" : 1.4961685761181007
+    }
+  }, {
+    "name" : "LdbcShortQuery2PersonPosts",
+    "unit" : "MILLISECONDS",
+    "count" : 28,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 28,
+      "mean" : 33.892857142857146,
+      "min" : 19,
+      "max" : 107,
+      "25th_percentile" : 26,
+      "50th_percentile" : 30,
+      "75th_percentile" : 36,
+      "90th_percentile" : 47,
+      "95th_percentile" : 50,
+      "99th_percentile" : 107,
+      "99.9th_percentile" : 107,
+      "std_dev" : 15.962767585215035
+    }
+  }, {
+    "name" : "LdbcShortQuery3PersonFriends",
+    "unit" : "MILLISECONDS",
+    "count" : 28,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 28,
+      "mean" : 11.214285714285714,
+      "min" : 6,
+      "max" : 18,
+      "25th_percentile" : 8,
+      "50th_percentile" : 11,
+      "75th_percentile" : 14,
+      "90th_percentile" : 17,
+      "95th_percentile" : 17,
+      "99th_percentile" : 18,
+      "99.9th_percentile" : 18,
+      "std_dev" : 3.687402714040087
+    }
+  }, {
+    "name" : "LdbcShortQuery4MessageContent",
+    "unit" : "MILLISECONDS",
+    "count" : 29,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 29,
+      "mean" : 7.793103448275862,
+      "min" : 5,
+      "max" : 15,
+      "25th_percentile" : 6,
+      "50th_percentile" : 7,
+      "75th_percentile" : 9,
+      "90th_percentile" : 11,
+      "95th_percentile" : 11,
+      "99th_percentile" : 15,
+      "99.9th_percentile" : 15,
+      "std_dev" : 2.1395989044811823
+    }
+  }, {
+    "name" : "LdbcShortQuery5MessageCreator",
+    "unit" : "MILLISECONDS",
+    "count" : 29,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 29,
+      "mean" : 6.413793103448276,
+      "min" : 3,
+      "max" : 10,
+      "25th_percentile" : 6,
+      "50th_percentile" : 6,
+      "75th_percentile" : 7,
+      "90th_percentile" : 9,
+      "95th_percentile" : 10,
+      "99th_percentile" : 10,
+      "99.9th_percentile" : 10,
+      "std_dev" : 1.7123736576462256
+    }
+  }, {
+    "name" : "LdbcShortQuery6MessageForum",
+    "unit" : "MILLISECONDS",
+    "count" : 29,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 29,
+      "mean" : 8.89655172413793,
+      "min" : 4,
+      "max" : 14,
+      "25th_percentile" : 8,
+      "50th_percentile" : 9,
+      "75th_percentile" : 10,
+      "90th_percentile" : 12,
+      "95th_percentile" : 12,
+      "99th_percentile" : 14,
+      "99.9th_percentile" : 14,
+      "std_dev" : 1.9886718421098228
+    }
+  }, {
+    "name" : "LdbcShortQuery7MessageReplies",
+    "unit" : "MILLISECONDS",
+    "count" : 29,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 29,
+      "mean" : 12.379310344827585,
+      "min" : 9,
+      "max" : 18,
+      "25th_percentile" : 11,
+      "50th_percentile" : 12,
+      "75th_percentile" : 13,
+      "90th_percentile" : 16,
+      "95th_percentile" : 18,
+      "99th_percentile" : 18,
+      "99.9th_percentile" : 18,
+      "std_dev" : 2.156206648394963
+    }
+  } ],
+  "format_version" : 3,
+  "unit" : "MILLISECONDS",
+  "start_time" : 1792071741942,
+  "latest_finish_time" : 1792071904180,
+  "total_duration" : 162238,
+  "total_count" : 226,
+  "throughput" : 1.3930151998915175
+}

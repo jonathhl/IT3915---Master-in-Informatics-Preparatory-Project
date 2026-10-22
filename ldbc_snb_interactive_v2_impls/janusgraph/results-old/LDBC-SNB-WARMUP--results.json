@@ -1,0 +1,390 @@
+{
+  "all_metrics" : [ {
+    "name" : "LdbcInsert2AddPostLike",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 41.0,
+      "min" : 41,
+      "max" : 41,
+      "25th_percentile" : 41,
+      "50th_percentile" : 41,
+      "75th_percentile" : 41,
+      "90th_percentile" : 41,
+      "95th_percentile" : 41,
+      "99th_percentile" : 41,
+      "99.9th_percentile" : 41,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcInsert5AddForumMembership",
+    "unit" : "MILLISECONDS",
+    "count" : 4,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 4,
+      "mean" : 125.75,
+      "min" : 24,
+      "max" : 411,
+      "25th_percentile" : 24,
+      "50th_percentile" : 28,
+      "75th_percentile" : 40,
+      "90th_percentile" : 411,
+      "95th_percentile" : 411,
+      "99th_percentile" : 411,
+      "99.9th_percentile" : 411,
+      "std_dev" : 164.79437945512583
+    }
+  }, {
+    "name" : "LdbcInsert7AddComment",
+    "unit" : "MILLISECONDS",
+    "count" : 8,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 8,
+      "mean" : 72.25,
+      "min" : 21,
+      "max" : 204,
+      "25th_percentile" : 21,
+      "50th_percentile" : 43,
+      "75th_percentile" : 73,
+      "90th_percentile" : 204,
+      "95th_percentile" : 204,
+      "99th_percentile" : 204,
+      "99.9th_percentile" : 204,
+      "std_dev" : 59.54987405528244
+    }
+  }, {
+    "name" : "LdbcQuery1",
+    "unit" : "MILLISECONDS",
+    "count" : 2,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 2,
+      "mean" : 9593.0,
+      "min" : 6112,
+      "max" : 13074,
+      "25th_percentile" : 6112,
+      "50th_percentile" : 6112,
+      "75th_percentile" : 13074,
+      "90th_percentile" : 13074,
+      "95th_percentile" : 13074,
+      "99th_percentile" : 13074,
+      "99.9th_percentile" : 13074,
+      "std_dev" : 3481.0
+    }
+  }, {
+    "name" : "LdbcQuery10",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 45343.0,
+      "min" : 45342,
+      "max" : 45343,
+      "25th_percentile" : 45343,
+      "50th_percentile" : 45343,
+      "75th_percentile" : 45343,
+      "90th_percentile" : 45343,
+      "95th_percentile" : 45343,
+      "99th_percentile" : 45343,
+      "99.9th_percentile" : 45343,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcQuery11",
+    "unit" : "MILLISECONDS",
+    "count" : 3,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 3,
+      "mean" : 958.6666666666666,
+      "min" : 312,
+      "max" : 2163,
+      "25th_percentile" : 312,
+      "50th_percentile" : 401,
+      "75th_percentile" : 2163,
+      "90th_percentile" : 2163,
+      "95th_percentile" : 2163,
+      "99th_percentile" : 2163,
+      "99.9th_percentile" : 2163,
+      "std_dev" : 852.3670310116152
+    }
+  }, {
+    "name" : "LdbcQuery12",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 8211.0,
+      "min" : 8211,
+      "max" : 8211,
+      "25th_percentile" : 8211,
+      "50th_percentile" : 8211,
+      "75th_percentile" : 8211,
+      "90th_percentile" : 8211,
+      "95th_percentile" : 8211,
+      "99th_percentile" : 8211,
+      "99.9th_percentile" : 8211,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcQuery13a",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 10.0,
+      "min" : 10,
+      "max" : 10,
+      "25th_percentile" : 10,
+      "50th_percentile" : 10,
+      "75th_percentile" : 10,
+      "90th_percentile" : 10,
+      "95th_percentile" : 10,
+      "99th_percentile" : 10,
+      "99.9th_percentile" : 10,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcQuery13b",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 10065.0,
+      "min" : 10065,
+      "max" : 10065,
+      "25th_percentile" : 10065,
+      "50th_percentile" : 10065,
+      "75th_percentile" : 10065,
+      "90th_percentile" : 10065,
+      "95th_percentile" : 10065,
+      "99th_percentile" : 10065,
+      "99.9th_percentile" : 10065,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcQuery2",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 15805.0,
+      "min" : 15805,
+      "max" : 15805,
+      "25th_percentile" : 15805,
+      "50th_percentile" : 15805,
+      "75th_percentile" : 15805,
+      "90th_percentile" : 15805,
+      "95th_percentile" : 15805,
+      "99th_percentile" : 15805,
+      "99.9th_percentile" : 15805,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcQuery4",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 20003.0,
+      "min" : 20003,
+      "max" : 20003,
+      "25th_percentile" : 20003,
+      "50th_percentile" : 20003,
+      "75th_percentile" : 20003,
+      "90th_percentile" : 20003,
+      "95th_percentile" : 20003,
+      "99th_percentile" : 20003,
+      "99.9th_percentile" : 20003,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcQuery8",
+    "unit" : "MILLISECONDS",
+    "count" : 1,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 1,
+      "mean" : 681.0,
+      "min" : 681,
+      "max" : 681,
+      "25th_percentile" : 681,
+      "50th_percentile" : 681,
+      "75th_percentile" : 681,
+      "90th_percentile" : 681,
+      "95th_percentile" : 681,
+      "99th_percentile" : 681,
+      "99.9th_percentile" : 681,
+      "std_dev" : 0.0
+    }
+  }, {
+    "name" : "LdbcShortQuery1PersonProfile",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 15.25,
+      "min" : 6,
+      "max" : 59,
+      "25th_percentile" : 8,
+      "50th_percentile" : 11,
+      "75th_percentile" : 13,
+      "90th_percentile" : 20,
+      "95th_percentile" : 59,
+      "99th_percentile" : 59,
+      "99.9th_percentile" : 59,
+      "std_dev" : 13.645054048995188
+    }
+  }, {
+    "name" : "LdbcShortQuery2PersonPosts",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 83.0,
+      "min" : 22,
+      "max" : 187,
+      "25th_percentile" : 39,
+      "50th_percentile" : 59,
+      "75th_percentile" : 115,
+      "90th_percentile" : 145,
+      "95th_percentile" : 187,
+      "99th_percentile" : 187,
+      "99.9th_percentile" : 187,
+      "std_dev" : 49.35585071701227
+    }
+  }, {
+    "name" : "LdbcShortQuery3PersonFriends",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 46.666666666666664,
+      "min" : 17,
+      "max" : 101,
+      "25th_percentile" : 25,
+      "50th_percentile" : 32,
+      "75th_percentile" : 58,
+      "90th_percentile" : 92,
+      "95th_percentile" : 101,
+      "99th_percentile" : 101,
+      "99.9th_percentile" : 101,
+      "std_dev" : 27.824849006278942
+    }
+  }, {
+    "name" : "LdbcShortQuery4MessageContent",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 18.833333333333332,
+      "min" : 9,
+      "max" : 53,
+      "25th_percentile" : 11,
+      "50th_percentile" : 13,
+      "75th_percentile" : 17,
+      "90th_percentile" : 34,
+      "95th_percentile" : 53,
+      "99th_percentile" : 53,
+      "99.9th_percentile" : 53,
+      "std_dev" : 12.555432644432804
+    }
+  }, {
+    "name" : "LdbcShortQuery5MessageCreator",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 11.833333333333334,
+      "min" : 7,
+      "max" : 38,
+      "25th_percentile" : 7,
+      "50th_percentile" : 9,
+      "75th_percentile" : 10,
+      "90th_percentile" : 17,
+      "95th_percentile" : 38,
+      "99th_percentile" : 38,
+      "99.9th_percentile" : 38,
+      "std_dev" : 8.304951668867329
+    }
+  }, {
+    "name" : "LdbcShortQuery6MessageForum",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 16.416666666666668,
+      "min" : 9,
+      "max" : 46,
+      "25th_percentile" : 12,
+      "50th_percentile" : 14,
+      "75th_percentile" : 16,
+      "90th_percentile" : 17,
+      "95th_percentile" : 46,
+      "99th_percentile" : 46,
+      "99.9th_percentile" : 46,
+      "std_dev" : 9.178401579553793
+    }
+  }, {
+    "name" : "LdbcShortQuery7MessageReplies",
+    "unit" : "MILLISECONDS",
+    "count" : 12,
+    "run_time" : {
+      "name" : "Runtime",
+      "unit" : "MILLISECONDS",
+      "count" : 12,
+      "mean" : 24.083333333333332,
+      "min" : 13,
+      "max" : 60,
+      "25th_percentile" : 17,
+      "50th_percentile" : 20,
+      "75th_percentile" : 25,
+      "90th_percentile" : 30,
+      "95th_percentile" : 60,
+      "99th_percentile" : 60,
+      "99.9th_percentile" : 60,
+      "std_dev" : 11.912586714153322
+    }
+  } ],
+  "format_version" : 3,
+  "unit" : "MILLISECONDS",
+  "start_time" : 1792148227800,
+  "latest_finish_time" : 1792148353772,
+  "total_duration" : 125972,
+  "total_count" : 109,
+  "throughput" : 0.8652716476677357
+}

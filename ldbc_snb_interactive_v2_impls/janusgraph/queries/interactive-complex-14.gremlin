@@ -8,58 +8,110 @@ bindings: [ person1Id: 14, person2Id: 27 ]
 // where interactions = number of messages of one of them that reply to a message of the other.
 // Like the GDS projection in Cypher, a KNOWS edge without interactions is not part of the graph.
 // Weights are only computed for the persons the search actually settles.
+//
+// The search is a bidirectional Dijkstra: one search starts at person1, one at person2, and the side
+// with the smaller distance at the head of its queue is expanded next. It stops when the two queue heads
+// together are at least the weight of the best path found where the searches meet. The result (path
+// weight) is the same as a one-sided Dijkstra; the edges are undirected and their weight is symmetric,
+// so the search from person2 uses the same weights. Each side only has to reach about half the
+// distance, so far fewer persons are settled than when searching from person1 alone.
 def source = g.V().has('Person', 'ldbcId', person1Id).tryNext().orElse(null)
 def target = g.V().has('Person', 'ldbcId', person2Id).tryNext().orElse(null)
 if (source == null || target == null) {
     return []
 }
+if (source.id() == target.id()) {
+    return [[personIdsInPath: [source.values('ldbcId').next()], pathWeight: 0L]]
+}
 
 // number of interactions between person v and every other person, in one pass over v's messages:
-// v's messages that reply to someone (out) and the replies to v's messages (in)
+// v's messages that reply to someone (out) and the replies to v's messages (in).
+// Cached, so a person settled by both searches is only computed once.
+def interactionCache = [:]
 def interactionsOf = { v ->
-    g.V(v).in('HAS_CREATOR').
-      union(out('REPLY_OF'), __.in('REPLY_OF')).
-      out('HAS_CREATOR').
-      groupCount().by(id()).
-      next()
+    def interactions = interactionCache[v]
+    if (interactions == null) {
+        interactions = g.V(v).in('HAS_CREATOR').
+          union(out('REPLY_OF'), __.in('REPLY_OF')).
+          out('HAS_CREATOR').
+          groupCount().by(id()).
+          next()
+        interactionCache[v] = interactions
+    }
+    interactions
 }
 def weight = { long interactions ->
     Math.max(Math.round(40 - Math.sqrt(interactions)), 1L)
 }
 
-def dist = [(source.id()): 0L]
-def previous = [:]
-def done = [] as Set
-def queue = new PriorityQueue<List>(11, { x, y -> x[0] <=> y[0] } as Comparator)
-queue.add([0L, source.id()])
-while (!queue.isEmpty()) {
-    def (d, v) = queue.poll()
-    if (!done.add(v)) continue       // already settled with a shorter distance
-    if (v == target.id()) break
+// state of one search: tentative distances, previous person on the shortest path, settled persons, queue
+def newSearch = { start ->
+    def queue = new PriorityQueue<List>(11, { x, y -> x[0] <=> y[0] } as Comparator)
+    queue.add([0L, start])
+    [dist: [(start): 0L], previous: [:], done: [] as Set, queue: queue]
+}
+def forwardSearch = newSearch(source.id())
+def backwardSearch = newSearch(target.id())
+
+// smallest distance in the queue that is not settled yet (entries of settled persons are skipped), or null
+def head = { search ->
+    while (!search.queue.isEmpty() && search.done.contains(search.queue.peek()[1])) {
+        search.queue.poll()
+    }
+    search.queue.isEmpty() ? null : search.queue.peek()[0]
+}
+
+def best = null      // weight of the shortest path found so far
+def meeting = null   // the edge [a, b] where that path crosses from the forward to the backward search
+while (true) {
+    def forwardHead = head(forwardSearch)
+    def backwardHead = head(backwardSearch)
+    // one side has settled everything it can reach: every path has been considered
+    if (forwardHead == null || backwardHead == null) break
+    // no path through unsettled persons can be shorter than the best one found
+    if (best != null && forwardHead + backwardHead >= best) break
+
+    def forward = forwardHead <= backwardHead
+    def search = forward ? forwardSearch : backwardSearch
+    def other = forward ? backwardSearch : forwardSearch
+    def (d, v) = search.queue.poll()
+    search.done.add(v)
+
     def interactions = interactionsOf(v)
     for (u in g.V(v).both('KNOWS').id().toList()) {
-        if (done.contains(u)) continue
         if (!interactions[u]) continue   // no interactions: no edge (see above)
-        def newDist = d + weight(interactions[u])
-        if (!dist.containsKey(u) || newDist < dist[u]) {
-            dist[u] = newDist
-            previous[u] = v
-            queue.add([newDist, u])
+        def w = weight(interactions[u])
+        // u has been reached by the other search: this edge connects the two searches
+        if (other.dist.containsKey(u) && (best == null || d + w + other.dist[u] < best)) {
+            best = d + w + other.dist[u]
+            meeting = forward ? [v, u] : [u, v]
+        }
+        if (search.done.contains(u)) continue
+        def newDist = d + w
+        if (!search.dist.containsKey(u) || newDist < search.dist[u]) {
+            search.dist[u] = newDist
+            search.previous[u] = v
+            search.queue.add([newDist, u])
         }
     }
 }
 
 // no path: empty result, like the Cypher query
-if (!dist.containsKey(target.id())) {
+if (best == null) {
     return []
 }
 
-// walk back from the target to build the path
+// walk back from the meeting edge to person1, then forward from it to person2
 def path = []
-def current = target.id()
+def current = meeting[0]
 while (current != null) {
     path.add(0, current)
-    current = previous[current]
+    current = forwardSearch.previous[current]
+}
+current = meeting[1]
+while (current != null) {
+    path.add(current)
+    current = backwardSearch.previous[current]
 }
 def personIds = path.collect { g.V(it).values('ldbcId').next() }
-return [[personIdsInPath: personIds, pathWeight: dist[target.id()]]]
+return [[personIdsInPath: personIds, pathWeight: best]]

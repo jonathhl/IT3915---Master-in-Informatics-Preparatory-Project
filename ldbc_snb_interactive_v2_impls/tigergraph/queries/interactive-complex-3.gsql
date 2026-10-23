@@ -1,5 +1,5 @@
 // Q3. Friends and friends of friends that have been to given countries
-//  
+//
 // :params {
 //   personId: 6597069766734,
 //   countryXName: "Angola",
@@ -9,43 +9,55 @@
 // }
 CREATE QUERY interactive_complex_3(VERTEX<Person> personId, STRING countryXName, STRING countryYName, INT startDate, INT endDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
+    OrAccum<BOOL> @visited;
     OrAccum<BOOL> @isExcludedCity;
     SumAccum<INT> @xCount;
     SumAccum<INT> @yCount;
 
-    CountryX = SELECT ctry FROM Country:ctry WHERE ctry.name == countryXName;
-    CountryY = SELECT ctry FROM Country:ctry WHERE ctry.name == countryYName;
+    CountriesXY = SELECT ctry FROM Country:ctry WHERE ctry.name == countryXName OR ctry.name == countryYName;
 
-    CountryXYCities =
+    Unused1 =
         SELECT city
-        FROM (CountryX UNION CountryY):ctry -(<IS_PART_OF_REVERSE:e)- City:city
-        ACCUM city.@isExcludedCity += true;
+        FROM CountriesXY:ctry -(IS_PART_OF_REVERSE>:e)- City:city
+        POST-ACCUM city.@isExcludedCity = true;
 
-    Start = {personId};   
+    Start = {personId};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
 
-    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
+
+    Friends = Hop1 UNION Hop2;
 
     FriendCandidates =
-        SELECT f FROM (Hop1 UNION Hop2):f -(PERSON_IS_LOCATED_IN>:e)- City:city
+        SELECT f FROM Friends:f -(PERSON_IS_LOCATED_IN>:e)- City:city
         WHERE city.@isExcludedCity == false;
 
-    Counted =
-        SELECT f FROM FriendCandidates:f -(<HAS_CREATOR_REVERSE:e)- Message:m -(MESSAGE_IS_LOCATED_IN>:e2)-  Country:ctry
-        WHERE m.creationDate >= startDate AND m.creationDate < endDate AND (ctry.name == countryXName OR ctry.name == countryYName)
-        ACCUM f.@xCount += (ctry.name == countryXName) ? 1 : 0, f.@yCount += (ctry.name == countryYName) ? 1 : 0;
+    Unused2 =
+        SELECT m FROM FriendCandidates:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:m -(MESSAGE_IS_LOCATED_IN>:e2)- Country:ctry
+        WHERE m.creationDate >= startDate AND m.creationDate < endDate
+          AND (ctry.name == countryXName OR ctry.name == countryYName)
+        ACCUM f.@xCount += CASE WHEN ctry.name == countryXName THEN 1 ELSE 0 END,
+              f.@yCount += CASE WHEN ctry.name == countryYName THEN 1 ELSE 0 END;
+
+    Unused3 =
+        SELECT m FROM FriendCandidates:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m -(MESSAGE_IS_LOCATED_IN>:e2)- Country:ctry
+        WHERE m.creationDate >= startDate AND m.creationDate < endDate
+          AND (ctry.name == countryXName OR ctry.name == countryYName)
+        ACCUM f.@xCount += CASE WHEN ctry.name == countryXName THEN 1 ELSE 0 END,
+              f.@yCount += CASE WHEN ctry.name == countryYName THEN 1 ELSE 0 END;
 
     Result =
-        SELECT f FROM Counted:f
+        SELECT f FROM FriendCandidates:f
         WHERE f.@xCount > 0 AND f.@yCount > 0
         ORDER BY (f.@xCount + f.@yCount) DESC, f.id ASC
         LIMIT 20;
 
     PRINT Result[
-        Result.id                           AS friendId,
-        Result.firstName                    AS friendFirstName,
-        Result.lastName                     AS friendLastName,
+        Result.id                           AS personId,
+        Result.firstName                    AS personFirstName,
+        Result.lastName                     AS personLastName,
         Result.@xCount                      AS xCount,
         Result.@yCount                      AS yCount,
         Result.@xCount + Result.@yCount     AS xyCount

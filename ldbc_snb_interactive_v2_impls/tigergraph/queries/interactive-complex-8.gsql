@@ -2,28 +2,37 @@
 //
 // :params { personId: 143 }
 //
-CREATE QUERY interactive_complex_8(VERTEX<personId> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_complex_8(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    ListAccum<VERTEX<Person>> @author;
+    MaxAccum<INT>    @authorId;
+    MaxAccum<STRING> @authorFirstName;
+    MaxAccum<STRING> @authorLastName;
 
-    Start = {personId}
+    Start = {personId};
+
+    Messages =
+        SELECT m
+        FROM Start:s -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e)- (Post|Comment):m;
+
+    // Replies to a message are always comments
+    Replies =
+        SELECT c FROM Messages:m -(REPLY_OF_REVERSE>:e)- Comment:c;
+
+    Unused1 =
+        SELECT p FROM Replies:c -(COMMENT_HAS_CREATOR>:e)- Person:p
+        ACCUM c.@authorId += p.id, c.@authorFirstName += p.firstName, c.@authorLastName += p.lastName;
 
     Result =
-        SELECT comment FROM Start:s -(<HAS_CREATOR_REVERSE:e)- Message:msg -(<REPLY_OF_REVERSE:e2)- Message:comment
-        WHERE comment.messageType == "Comment"
-        ORDER BY comment.creationDate DESC, comment.id ASC
+        SELECT c FROM Replies:c
+        ORDER BY c.creationDate DESC, c.id ASC
         LIMIT 20;
 
-    _ =
-        SELECT commenter FROM Result:comment -(HAS_CREATOR>:e)- Person:commenter
-        ACCUM comment.@author += commenter;
-
     PRINT Result[
-        Result.@author.get(0).id            AS personId,
-        Result.@author.get(0).firstName     AS firstName,
-        Result.@author.get(0).lastName      AS lastName,
-        Result.creationDate                 AS commentCreationDate,
-        Result.id                           AS commentId,
-        Result.content                      AS commentContent
+        Result.@authorId            AS personId,
+        Result.@authorFirstName     AS personFirstName,
+        Result.@authorLastName      AS personLastName,
+        Result.creationDate         AS commentCreationDate,
+        Result.id                   AS commentId,
+        Result.content              AS commentContent
     ];
 }

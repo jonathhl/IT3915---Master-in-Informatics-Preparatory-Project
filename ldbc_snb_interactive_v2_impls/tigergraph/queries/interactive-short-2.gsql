@@ -2,56 +2,91 @@
 //
 // :params { personId: 10995116277795 }
 //
-CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb SYNTAX V2 {
+CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-  ListAccum<VERTEX<Message>> @origin;
-  MaxAccum<INT>              @rootPostId;
-  MaxAccum<INT>              @rootAuthorId;
-  MaxAccum<STRING>           @rootAuthorFirstName;
-  MaxAccum<STRING>           @rootAuthorLastName;
-  MaxAccum<STRING>           @content;
+  TYPEDEF TUPLE<INT postId, INT authorId, STRING authorFirstName, STRING authorLastName> Root_Tuple;
+
+  MaxAccum<INT>                  @msgId;
+  MaxAccum<INT>                  @created;
+  MaxAccum<STRING>               @content;
+  SetAccum<VERTEX>               @origins;
+  MapAccum<VERTEX, Root_Tuple>   @@rootOf;
+  MaxAccum<INT>                  @rootPostId;
+  MaxAccum<INT>                  @rootAuthorId;
+  MaxAccum<STRING>               @rootAuthorFirstName;
+  MaxAccum<STRING>               @rootAuthorLastName;
 
   Start = {personId};
 
-  RecentMessages =
-    SELECT m
-    FROM Start:p -(HAS_CREATOR_REVERSE>:e)- Message:m
+  // The 10 most recent of each type; the overall top 10 is contained in their union
+  Posts =
+    SELECT m FROM Start:p -(POST_HAS_CREATOR_REVERSE>:e)- Post:m
     ORDER BY m.creationDate DESC, m.id ASC
-    LIMIT 10
-    ACCUM
-        m.@origin  += m,
-        m.@content += (m.content != "" ? m.content : m.imageFile);
+    LIMIT 10;
+  Posts =
+    SELECT m FROM Posts:m
+    POST-ACCUM m.@msgId   = m.id,
+               m.@created = m.creationDate,
+               m.@content = CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END;
 
-  Walking = RecentMessages;
+  Comments =
+    SELECT m FROM Start:p -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m
+    ORDER BY m.creationDate DESC, m.id ASC
+    LIMIT 10;
+  Comments =
+    SELECT m FROM Comments:m
+    POST-ACCUM m.@msgId   = m.id,
+               m.@created = m.creationDate,
+               m.@content = m.content;
+
+  Candidates = Posts UNION Comments;
+  RecentMessages =
+    SELECT m FROM Candidates:m
+    ORDER BY m.@created DESC, m.@msgId ASC
+    LIMIT 10;
+  RecentMessages =
+    SELECT m FROM RecentMessages:m
+    POST-ACCUM m.@origins += m;
+
+  // Recent posts are their own root; recent comments walk up the reply chain
+  RootPosts = SELECT m FROM Posts:m    WHERE m.@origins.size() > 0;
+  Walking   = SELECT m FROM Comments:m WHERE m.@origins.size() > 0;
+
   WHILE Walking.size() > 0 DO
-      _ =
-        SELECT curr
-        FROM Walking:curr -(HAS_CREATOR>:e)- Person:author
-        WHERE curr.messageType == "Post"
-        ACCUM
-            FOREACH o IN curr.@origin DO
-                o.@rootPostId          += curr.id,
-                o.@rootAuthorId        += author.id,
-                o.@rootAuthorFirstName += author.firstName,
-                o.@rootAuthorLastName  += author.lastName
-            END;
+      Reached =
+        SELECT p FROM Walking:c -(REPLY_OF>:e)- Post:p
+        ACCUM p.@origins += c.@origins;
+      RootPosts = RootPosts UNION Reached;
 
       Walking =
-        SELECT next
-        FROM Walking:curr -(REPLY_OF>:e)- Message:next
-        WHERE curr.messageType != "Post"
-        ACCUM next.@origin += curr.@origin;
+        SELECT n FROM Walking:c -(REPLY_OF>:e)- Comment:n
+        ACCUM n.@origins += c.@origins;
   END;
 
-  Result = SELECT m FROM RecentMessages:m ORDER BY m.creationDate DESC, m.id ASC;
+  Unused1 =
+    SELECT author
+    FROM RootPosts:p -(POST_HAS_CREATOR>:e)- Person:author
+    ACCUM
+        FOREACH o IN p.@origins DO
+            @@rootOf += (o -> Root_Tuple(p.id, author.id, author.firstName, author.lastName))
+        END;
+
+  Result =
+    SELECT m FROM RecentMessages:m
+    POST-ACCUM
+        m.@rootPostId          = @@rootOf.get(m).postId,
+        m.@rootAuthorId        = @@rootOf.get(m).authorId,
+        m.@rootAuthorFirstName = @@rootOf.get(m).authorFirstName,
+        m.@rootAuthorLastName  = @@rootOf.get(m).authorLastName
+    ORDER BY m.@created DESC, m.@msgId ASC;
 
   PRINT Result[
-      Result.id                   AS messageId,
-      Result.@content             AS messageContent,
-      Result.creationDate         AS messageCreationDate,
-      Result.@rootPostId          AS postId,
-      Result.@rootAuthorId        AS personId,
-      Result.@rootAuthorFirstName AS personFirstName,
-      Result.@rootAuthorLastName  AS personLastName
+      Result.@msgId                AS messageId,
+      Result.@content              AS messageContent,
+      Result.@created              AS messageCreationDate,
+      Result.@rootPostId           AS originalPostId,
+      Result.@rootAuthorId         AS originalPostAuthorId,
+      Result.@rootAuthorFirstName  AS originalPostAuthorFirstName,
+      Result.@rootAuthorLastName   AS originalPostAuthorLastName
   ];
 }

@@ -7,9 +7,10 @@ export NEO4J_BOLT_PORT=${NEO4J_BOLT_PORT:-7687}
 export NEO4J_HTTP_PORT=${NEO4J_HTTP_PORT:-7474}
 export NEO4J_CONTAINER_ROOT=`pwd`/scratch
 export NEO4J_DATA_DIR=${NEO4J_CONTAINER_ROOT}/data
-export NEO4J_ENV_VARS=${NEO4J_ENV_VARS:-}
+# Adjusted for manually downloading graph-data-science and apoc plugins to avoid auto-downloads from Neo4j's plugin repo
+export NEO4J_ENV_VARS='--env NEO4J_AUTH=neo4j/admin --env NEO4J_dbms_security_procedures_unrestricted=gds.*'
 export NEO4J_HEADER_DIR=`pwd`/headers
-export NEO4J_VERSION=${NEO4J_VERSION:-5.19.0}
+export NEO4J_VERSION=${NEO4J_VERSION:-5.17.0}
 
 if [[ `uname -m` == "arm64" ]]; then
     export NEO4J_DOCKER_PLATFORM_FLAG="--platform linux/arm64"

@@ -6,12 +6,12 @@ CREATE QUERY interactive_short_3(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tig
 
     MaxAccum<INT> @friendshipCreationDate;
 
-    Start = {personId}
+    Start = {personId};
 
-    Result = 
+    Result =
         SELECT f FROM Start:s -(KNOWS:e)- Person:f
         ACCUM f.@friendshipCreationDate += e.creationDate
-        ORDER BY f.@friendshipCreationDat DESC, f.id ASC;
+        ORDER BY f.@friendshipCreationDate DESC, f.id ASC;
 
     PRINT Result[
         Result.id                       AS personId,

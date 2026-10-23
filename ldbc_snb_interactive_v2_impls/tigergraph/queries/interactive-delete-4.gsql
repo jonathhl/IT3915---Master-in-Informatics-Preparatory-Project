@@ -1,25 +1,17 @@
 CREATE QUERY interactive_delete_4(VERTEX<Forum> forumId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    OrAccum<BOOL> @inClosure;
-
     Fora = {forumId};
 
-    Posts =
-        SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Message:m
-        WHERE m.messageType == "Post"
-        ACCUM m.@inClosure += true;;
+    Posts = SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Post:m;
 
-    WHILE Posts.size() > 0 DO
-        Posts =
-            SELECT m FROM Posts:parent -(<REPLY_OF_REVERSE:e)- Message:m
-            WHERE m.@inClosure == false
-            ACCUM m.@inClosure += true;
+    Thread (Post|Comment) = Posts;
+    Frontier = SELECT m FROM Posts:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
+    WHILE Frontier.size() > 0 DO
+        Thread   = Thread UNION Frontier;
+        Frontier = SELECT m FROM Frontier:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
     END;
 
-    Messages =
-        SELECT m FROM Message:m WHERE m.@inClosure == true;
-
-    // DEL 4: Remove forum and its content
+    // DEL 4: Remove forum and its content (deleting a vertex also deletes its edges)
+    DELETE m FROM Thread:m;
     DELETE f FROM Fora:f;
-    DELETE m FROM Messages:m;
 }

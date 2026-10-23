@@ -3,55 +3,58 @@
 // EXAMPLE -- :params { personId: 4398046511333, firstName: "Jose" }
 //
 CREATE QUERY interactive_complex_1(VERTEX<Person> personId, STRING firstName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
-    TYPEDEF TUPLE<STRING uniName, INT classYear, STRING uniCityName> Study_Tuple;
-    TYPEDEF TUPLE<STRING compName, INT workFrom, STRING countryName> Work_Tuple;
+    TYPEDEF TUPLE<STRING organizationName, INT year, STRING placeName> Organization_Tuple;
 
-    MinAccum<INT>           @distance@ = 999999;
-    MaxAccum<STRING>        @cityName;
-    ListAccum<Study_Tuple>  @studyAt;
-    ListAccum<Work_Tuple>   @workAt;
+    OrAccum<BOOL>                  @visited;
+    SumAccum<INT>                  @distance;
+    MaxAccum<STRING>               @cityName;
+    ListAccum<Organization_Tuple>  @studyAt;
+    ListAccum<Organization_Tuple>  @workAt;
 
     Start = {personId};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    Frontier1 =
+    Hop1 =
         SELECT f FROM Start:s -(KNOWS:e)- Person:f
-        WHERE f != personId
-        ACCUM f.@distance += 1;
+        WHERE f.@visited == false
+        POST-ACCUM f.@visited = true, f.@distance = 1;
 
-    Frontier2 =
-        SELECT f FROM Start:s -(KNOWS:e)- Person:f
-        WHERE f != personId
-        ACCUM f.@distance += 2;
+    Hop2 =
+        SELECT f FROM Hop1:s -(KNOWS:e)- Person:f
+        WHERE f.@visited == false
+        POST-ACCUM f.@visited = true, f.@distance = 2;
 
-    Frontier3 =
-        SELECT f FROM Start:s -(KNOWS:e)- Person:f
-        WHERE f != personId
-        ACCUM f.@distance += 3;
+    Hop3 =
+        SELECT f FROM Hop2:s -(KNOWS:e)- Person:f
+        WHERE f.@visited == false
+        POST-ACCUM f.@visited = true, f.@distance = 3;
+
+    Candidates = Hop1 UNION Hop2 UNION Hop3;
 
     Friends =
-        SELECT f FROM (Frontier1 UNION Frontier2 UNION Frontier3):f
+        SELECT f FROM Candidates:f
         WHERE f.firstName == firstName
         ORDER BY f.@distance ASC, f.lastName ASC, f.id ASC
         LIMIT 20;
 
-    Friends =
-        SELECT f FROM Friends:f -(PERSON_IS_LOCATED_IN>:e)- City:c
+    Unused1 =
+        SELECT c FROM Friends:f -(PERSON_IS_LOCATED_IN>:e)- City:c
         ACCUM f.@cityName += c.name;
 
-    Friends =
-        SELECT f FROM Friends:f -(STUDY_AT>:e)- University:u -(UNIVERSITY_IS_LOCATED_IN>:e2)- City:uc
-        ACCUM f.@studyAt += Study_Tuple(u.name, e.classYear, uc.name);
+    Unused2 =
+        SELECT u FROM Friends:f -(STUDY_AT>:e)- University:u -(UNIVERSITY_IS_LOCATED_IN>:e2)- City:uc
+        ACCUM f.@studyAt += Organization_Tuple(u.name, e.classYear, uc.name);
 
-    Friends = 
-        SELECT f FROM Friends:f -(WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:ctry
-        ACCUM f.@workAt += Work_Tuple(co.name, e.workFrom, ctry.name);
+    Unused3 =
+        SELECT co FROM Friends:f -(WORK_AT>:e)- Company:co -(COMPANY_IS_LOCATED_IN>:e2)- Country:ctry
+        ACCUM f.@workAt += Organization_Tuple(co.name, e.workFrom, ctry.name);
 
     Result =
         SELECT f FROM Friends:f
         ORDER BY f.@distance ASC, f.lastName ASC, f.id ASC
         LIMIT 20;
 
-    FROM Result[
+    PRINT Result[
         Result.id             AS friendId,
         Result.lastName       AS friendLastName,
         Result.@distance      AS distanceFromPerson,

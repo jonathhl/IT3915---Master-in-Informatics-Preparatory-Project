@@ -2,25 +2,33 @@
 //
 // :params { personId: 4398046511333, tagName: "Carl_Gustaf_Emil_Mannerheim" }
 //
-CREATE QUERY interactive_complex_5(VERTEX<Person> personId, STRING tagName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_complex_6(VERTEX<Person> personId, STRING tagName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
+    OrAccum<BOOL> @visited;
+    OrAccum<BOOL> @isKnownTag;
     SumAccum<INT> @postCount;
 
     Start = {personId};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
 
-    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
 
-    knownTag = SELECT t FROM Tag:s WHERE t.name == tagName;
+    Friends = Hop1 UNION Hop2;
+
+    Unused1 = SELECT t FROM Tag:t WHERE t.name == tagName POST-ACCUM t.@isKnownTag = true;
+
+    Posts =
+        SELECT m FROM Friends:p -(POST_HAS_CREATOR_REVERSE>:e)- Post:m;
 
     TaggedPosts =
-        SELECT m FROM (Hop1 UNION Hop2):p -(<HAS_CREATOR_REVERSE:e)- Message:m -(HAS_TAG>:e2)- knownTag:kt
-        WHERE m.messageType == "Post" AND 
+        SELECT m FROM Posts:m -(HAS_TAG>:e)- Tag:t
+        WHERE t.@isKnownTag == true;
 
     CoOccurring =
-        SELECT tag FROM TaggedPosts:post -(HAS_TAG:e)- Tag:tag
-        WHERE tag.name != tagName
+        SELECT tag FROM TaggedPosts:post -(HAS_TAG>:e)- Tag:tag
+        WHERE tag.@isKnownTag == false
         ACCUM tag.@postCount += 1;
 
     Result =

@@ -2,56 +2,63 @@
 //
 // :params { personId: 10995116278009, tagClassName: "Monarch" }
 //
-CREATE QUERY interactive_complex_12(VERTEX<Person>, personId, STRING tagClassName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+CREATE QUERY interactive_complex_12(VERTEX<Person> personId, STRING tagClassName) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    SetAccum<STRING> @tags;
-    SetAccum<VERTEX<Message>> @comments;
-    OrAccum<BOOL> @visited;
+    OrAccum<BOOL>             @visited;
+    OrAccum<BOOL>             @isMatchingTag;
+    SetAccum<STRING>          @tagNames;
+    SetAccum<VERTEX<Comment>> @comments;
+    SumAccum<INT>             @replyCount;
 
     Frontier =
         SELECT c FROM TagClass:c
         WHERE c.name == tagClassName
-        ACCUM c.@visited += true;
+        POST-ACCUM c.@visited = true;
+
+    Classes = Frontier;
 
     WHILE Frontier.size() > 0 DO
         Frontier =
-            SELECT c FROM Frontier:p -(<TAGCLASS_OF_TAGCLASS_REVERSE:e)- TagClass:c
+            SELECT c FROM Frontier:p -(TAGCLASS_OF_TAGCLASS_REVERSE>:e)- TagClass:c
             WHERE c.@visited == false
-            ACCUM c.@visited += true;
+            POST-ACCUM c.@visited = true;
+        Classes = Classes UNION Frontier;
     END;
 
-    DescendantClasses =
-        SELECT c FROM TagClass:c
-        WHERE c.@visited == true;
+    Unused1 =
+        SELECT t FROM Classes:c -(TAG_CLASS_OF_REVERSE>:e)- Tag:t
+        POST-ACCUM t.@isMatchingTag = true;
 
-    TagsByClass = SELECT t FROM DescendantClasses:c -(TAG_CLASS_OF_REVERSE>:e)- Tag:t;
-    TagsByName = SELECT t FROM Tag:t WHERE t.name == tagClassName;
-    MatchingTags = TagsByClass UNION TagsByName;
+    Unused2 =
+        SELECT t FROM Tag:t
+        WHERE t.name == tagClassName
+        POST-ACCUM t.@isMatchingTag = true;
 
-    Start = {personId}
+    Start = {personId};
 
     Friends =
         SELECT f
-        FROM Start:s -(KNOWS:e)- Person:f
-        WHERE f != personId;
-    
-    _ =
-        SELECT f FROM Friends:f -(HAS_CREATOR_REVERSE>:e)- Message:comment -(REPLY_OF>:e2)- Message:post
-        WHERE comment.messageType == "Comment" AND post.messageType == "Post"
-        ACCUM f.@tagNames += tag.name, f.@comments += comment;
+        FROM Start:s -(KNOWS:e)- Person:f;
+
+    Unused3 =
+        SELECT t
+        FROM Friends:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:comment
+                       -(REPLY_OF>:e2)- Post:post -(HAS_TAG>:e3)- Tag:t
+        WHERE t.@isMatchingTag == true
+        ACCUM f.@tagNames += t.name, f.@comments += comment;
 
     Result =
         SELECT f FROM Friends:f
         WHERE f.@comments.size() > 0
-        ORDER BY f.@comments.size() DESC, f.id ASC
+        POST-ACCUM f.@replyCount = f.@comments.size()
+        ORDER BY f.@replyCount DESC, f.id ASC
         LIMIT 20;
-    
-    
+
     PRINT Result[
         Result.id                       AS personId,
         Result.firstName                AS personFirstName,
         Result.lastName                 AS personLastName,
         Result.@tagNames                AS tagNames,
-        Result.@comments.size()         AS replyCount
+        Result.@replyCount              AS replyCount
     ];
 }

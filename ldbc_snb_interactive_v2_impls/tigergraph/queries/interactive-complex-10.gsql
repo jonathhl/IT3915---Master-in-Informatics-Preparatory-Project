@@ -1,65 +1,67 @@
 // Q10. Friend recommendation
 //
-// :params { personId: 4398046511333, month: 5 }
+// :params { personId: 4398046511333, birthdayMonth: 5 }
 //
-CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT month) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
+// The parameter is called birthdayMonth (not month as in the spec), because month() is a GSQL function.
+//
+CREATE QUERY interactive_complex_10(VERTEX<Person> personId, INT birthdayMonth) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
+    OrAccum<BOOL>    @visited;
     OrAccum<BOOL>    @isPersonInterest;
+    OrAccum<BOOL>    @hasCommonTag;
     SumAccum<INT>    @postCount;
     SumAccum<INT>    @commonPostCount;
+    SumAccum<INT>    @score;
     MaxAccum<STRING> @cityName;
 
     Start = {personId};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    Hop1 =
-        SELECT f
-        FROM Start:s -(KNOWS:e)- Person:f
-        WHERE f != personId;
+    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
 
-    Hop2full =
-        SELECT f
-        FROM Hop1:s -(KNOWS:e)- Person:f;
-    
+    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
+
     Candidates =
-        Hop2Full MINUS Hop1 MINUS Start;
+        SELECT f FROM Hop2:f
+        WHERE (month(epoch_to_datetime(f.birthday / 1000)) == birthdayMonth
+               AND day(epoch_to_datetime(f.birthday / 1000)) >= 21)
+           OR (month(epoch_to_datetime(f.birthday / 1000)) == (birthdayMonth % 12) + 1
+               AND day(epoch_to_datetime(f.birthday / 1000)) < 22);
 
-    BirthdayMatch =
-        SELECT f FROM Candidates:f
-        WHERE (month(f.birthday) == month AND day(f.birthday) >= 21)
-        OR    (month(f.birthday) == (month % 12) + 1 AND day(f.birthday) < 22);
-
-    _ =
+    Unused1 =
         SELECT t FROM Start:p -(HAS_INTEREST>:e)- Tag:t
-        ACCUM t.@isPersonInterest += true;
+        POST-ACCUM t.@isPersonInterest = true;
 
     Posts =
-        SELECT post FROM BirthdayMatch:f -(<HAS_CREATOR_REVERSE:e)- Message:post
-        WHERE post.messageType == "Post"
+        SELECT post FROM Candidates:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:post
         ACCUM f.@postCount += 1;
 
-    CommonPosts =
-        SELECT post FROM Posts:post -(HAS_TAG>:e)- Tag:t
-        WHERE t.@isPersonInterest == true;
+    Unused2 =
+        SELECT t FROM Posts:post -(HAS_TAG>:e)- Tag:t
+        WHERE t.@isPersonInterest == true
+        ACCUM post.@hasCommonTag += true;
 
-    _ =
-        SELECT f FROM CommonPosts:post -(HAS_CREATOR>:e)- Person:f
+    Unused3 =
+        SELECT f FROM Posts:post -(POST_HAS_CREATOR>:e)- Person:f
+        WHERE post.@hasCommonTag == true
         ACCUM f.@commonPostCount += 1;
 
-    _ =
-        SELECT f FROM BirthdayMatch:f -(PERSON_IS_LOCATED_IN>:e)- City:city
+    Unused4 =
+        SELECT city FROM Candidates:f -(PERSON_IS_LOCATED_IN>:e)- City:city
         ACCUM f.@cityName += city.name;
 
     Result =
-        SELECT f FROM BirthdayMatch:f
-        ORDER BY (2 * f.@commonPostCount - f.@postCount) DESC, f.id ASC
+        SELECT f FROM Candidates:f
+        POST-ACCUM f.@score = 2 * f.@commonPostCount - f.@postCount
+        ORDER BY f.@score DESC, f.id ASC
         LIMIT 10;
 
     PRINT Result[
-        Result.id                                                               AS personId,
-        Result.firstName                                                        AS personFirstName,
-        Result.lastName                                                         AS PersonLastName,
-        (2* Result.postCount - Result.@commonPostCount)                         AS commonInterestScore,
-        Result.gender                                                           AS personGender,
-        Result.city.name                                                        AS personCityName
+        Result.id                   AS personId,
+        Result.firstName            AS personFirstName,
+        Result.lastName             AS personLastName,
+        Result.@score               AS commonInterestScore,
+        Result.gender               AS personGender,
+        Result.@cityName            AS personCityName
     ];
 }

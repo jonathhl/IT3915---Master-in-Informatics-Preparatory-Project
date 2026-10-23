@@ -9,7 +9,7 @@ set -eu
 
 # ---- Adjust these two if your setup differs ----
 REPO_ROOT="$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project"
-SF=0.1
+SF=3
 # -------------------------------------------------
 
 LOCAL_OPT="$HOME/.local/opt"
@@ -43,6 +43,34 @@ export JAVA_HOME="$LOCAL_OPT/jdk8"
 export PATH="$JAVA_HOME/bin:$PATH"
 java -version
 
+echo "==== 2b. Java 17 (reuse setup-ldbc-native.sh's install if present, otherwise fetch it) ===="
+JDK17_VERSION=17.0.20.1+1
+if [ -x "$LOCAL_OPT/jdk17/bin/java" ]; then
+  echo "Using the Java 17 already installed at $LOCAL_OPT/jdk17"
+else
+  JDK17_TAG="jdk-${JDK17_VERSION/+/%2B}"
+  JDK17_FILE="OpenJDK17U-jdk_${JDK_ARCH}_linux_hotspot_${JDK17_VERSION%+*}_${JDK17_VERSION#*+}.tar.gz"
+  mkdir -p "$LOCAL_OPT/jdk17"
+  curl -Ls "https://github.com/adoptium/temurin17-binaries/releases/download/${JDK17_TAG}/${JDK17_FILE}" \
+    | tar xz -C "$LOCAL_OPT/jdk17" --strip-components=1
+fi
+JAVA17_HOME="$LOCAL_OPT/jdk17"
+
+echo "==== 2c. Maven (reuse the install from setup-ldbc-native.sh if present, otherwise fetch it) ===="
+MAVEN_VERSION=3.9.16
+if command -v mvn >/dev/null 2>&1; then
+  echo "Using the Maven already on PATH: $(command -v mvn)"
+elif [ -x "$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin/mvn" ]; then
+  export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
+  echo "Using the Maven already installed at $LOCAL_OPT/apache-maven-${MAVEN_VERSION}"
+else
+  curl -Ls "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \
+    | tar xz -C "$LOCAL_OPT"
+  export PATH="$LOCAL_OPT/apache-maven-${MAVEN_VERSION}/bin:$PATH"
+fi
+mvn -version | head -1
+
+
 echo "==== 3. Use the SF${SF} property file variants as the active configs ===="
 cd "${CYPHER_DIR}/driver"
 cp "create-validation-parameters-sf${SF}.properties" create-validation-parameters.properties
@@ -54,8 +82,10 @@ cd "${CYPHER_DIR}"
 echo "==== 4. Install Python driver dependencies ===="
 scripts/install-dependencies.sh
 
-echo "==== 5. Build the Java driver-side Cypher query implementations (Java 8) ===="
-scripts/build.sh
+echo "==== 5. Build the Java driver-side Cypher query implementations ===="
+# Built with Java 17 (javac can read the driver's Java-17-targeted dependency
+# jar) but still produces Java-8-target bytecode, per the impls parent pom.
+JAVA_HOME="$JAVA17_HOME" PATH="$JAVA17_HOME/bin:$PATH" scripts/build.sh
 
 echo "==== 6. Point at the generated CSV dataset ===="
 export LDBC_SNB_DATAGEN_DIR="${REPO_ROOT}/ldbc_snb_datagen_spark"

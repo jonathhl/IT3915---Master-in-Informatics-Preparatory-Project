@@ -4,33 +4,37 @@
 //
 CREATE QUERY interactive_complex_5(VERTEX<Person> personId, INT minDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    ListAccum<VERTEX<Person>> @members;
-    SumAccum<INT> @postCount;
+    OrAccum<BOOL>             @visited;
+    SetAccum<VERTEX<Person>>  @members;
+    SumAccum<INT>             @postCount;
 
     Start = {personId};
+    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
 
-    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Hop1 = SELECT f FROM Start:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
 
-    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f != personId;
+    Hop2 = SELECT f FROM Hop1:s -(KNOWS:e)- Person:f WHERE f.@visited == false POST-ACCUM f.@visited = true;
+
+    Friends = Hop1 UNION Hop2;
 
     ForumMembers =
-        SELECT forum FROM (Hop1 UNION Hop2):p -(<HAS_MEMBER_REVERSE:e)- Forum:forum
+        SELECT forum FROM Friends:p -(HAS_MEMBER_REVERSE>:e)- Forum:forum
         WHERE e.creationDate > minDate
         ACCUM forum.@members += p;
 
-    ForumPosts =
-        SELECT forum
-        FROM ForumMembers:forum -(CONTAINER_OF:e)- Message:post -(HAS_CREATOR:e2)- Person:creator
-        WHERE post.messageType == "Post" AND creator IN forum.@members
+    Unused1 =
+        SELECT post
+        FROM ForumMembers:forum -(CONTAINER_OF>:e)- Post:post -(POST_HAS_CREATOR>:e2)- Person:creator
+        WHERE forum.@members.contains(creator)
         ACCUM forum.@postCount += 1;
-    
+
     Result =
         SELECT forum FROM ForumMembers:forum
         ORDER BY forum.@postCount DESC, forum.id ASC
         LIMIT 20;
 
     PRINT Result[
-        Result.name         AS forumName,
+        Result.title        AS forumTitle,
         Result.@postCount   AS postCount
     ];
 }

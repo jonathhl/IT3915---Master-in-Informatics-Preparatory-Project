@@ -27,6 +27,8 @@ echo "TIGERGRAPH_CSV_DIR (on the host machine):"
 echo "  ${TIGERGRAPH_CSV_DIR}"
 echo "TIGERGRAPH_BACKUP_DIR (on the host machine):"
 echo "  ${TIGERGRAPH_BACKUP_DIR}"
+echo "TIGERGRAPH_DATA_DIR (on the host machine):"
+echo "  ${TIGERGRAPH_DATA_DIR}"
 echo "==============================================================================="
 
 scripts/stop.sh

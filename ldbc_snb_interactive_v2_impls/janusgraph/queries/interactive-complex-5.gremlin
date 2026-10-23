@@ -2,22 +2,45 @@
 /*
 bindings: [ personId: 6597069766734, minDate: 1288612800000 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  // friends and friends of friends
-  repeat(both('KNOWS').simplePath()).emit().times(2).
-  dedup().aggregate('friends').
-  // forums they joined after minDate
-  inE('HAS_MEMBER').has('creationDate', gt(minDate)).outV().
-  dedup().as('forum').
+// Like the Cypher version, the friends (and friends of friends) who joined a forum after minDate are
+// collected once per forum. The posts of each forum are then counted if their creator is in that
+// forum's set, instead of checking the creator's memberships again for every single post.
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) {
+    return []
+}
+
+// friends and friends of friends, without the person
+def others = g.V(start).both('KNOWS').id().toSet()
+if (others.isEmpty()) {      // needed because g.V([]) would return every vertex
+    return []
+}
+others.addAll(g.V(others.toList()).both('KNOWS').id().toList())
+others.remove(start.id())
+
+// forum id -> the persons of `others` who joined it after minDate
+def membersByForum = [:]
+g.V(others.toList()).
+  inE('HAS_MEMBER').has('creationDate', gt(minDate)).
+  project('forum', 'member').
+    by(outV().id()).
+    by(inV().id()).
+  forEachRemaining { membersByForum.computeIfAbsent(it['forum'], { [] as Set }).add(it['member']) }
+if (membersByForum.isEmpty()) {
+    return []
+}
+
+// posts in the forum written by one of the persons who joined this forum after minDate
+def postCount = [:]
+membersByForum.each { forum, members ->
+    postCount[forum] = g.V(forum).out('CONTAINER_OF').out('HAS_CREATOR').id().toList().count { members.contains(it) }
+}
+
+g.V(membersByForum.keySet().toList()).
   project('forumName', 'forumId', 'postCount').
     by('title').
     by('ldbcId').
-    // posts in the forum written by one of the friends who joined this forum after minDate
-    by(out('CONTAINER_OF').
-         out('HAS_CREATOR').
-         where(within('friends')).
-         where(inE('HAS_MEMBER').has('creationDate', gt(minDate)).outV().where(eq('forum'))).
-         count()).
+    by(map { postCount[it.get().id()] }).
   order().
     by(select('postCount'), desc).
     by(select('forumId'), asc).

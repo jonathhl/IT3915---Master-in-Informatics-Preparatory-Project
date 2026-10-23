@@ -2,24 +2,45 @@
 /*
 bindings: [ person1Id: 8796093022390, person2Id: 8796093022357 ]
 */
-// Gremlin has no shortestPath(), so this is a breadth-first search over KNOWS, one level at a time.
-// The visited set makes sure every person is expanded only once.
+// Gremlin has no shortestPath(), so this is a bidirectional breadth-first search over KNOWS, like the
+// shortestPath() of the Cypher version: one search starts at person1, one at person2, and each step
+// expands one complete level of the side with the smaller frontier. The first level on which a search
+// reaches a person already seen by the other search gives the shortest path length.
+// Each side only has to go about half the distance, so far fewer persons are expanded than when
+// searching from person1 alone. The visited sets make sure every person is expanded only once per side.
 def source = g.V().has('Person', 'ldbcId', person1Id).tryNext().orElse(null)
 def target = g.V().has('Person', 'ldbcId', person2Id).tryNext().orElse(null)
 if (source == null || target == null) {
     return [[shortestPathLength: -1]]
 }
-
-def visited = [source.id()] as Set
-def frontier = [source.id()]
-def depth = 0
-while (!frontier.isEmpty()) {
-    if (frontier.contains(target.id())) {
-        return [[shortestPathLength: depth]]
-    }
-    depth++
-    // neighbours of the current level that have not been seen before
-    frontier = g.V(frontier).both('KNOWS').id().dedup().toList().findAll { visited.add(it) }
+if (source.id() == target.id()) {
+    return [[shortestPathLength: 0]]
 }
-// no path
+
+def forwardVisited = [source.id()] as Set
+def backwardVisited = [target.id()] as Set
+def forwardFrontier = [source.id()]
+def backwardFrontier = [target.id()]
+def forwardDepth = 0
+def backwardDepth = 0
+while (!forwardFrontier.isEmpty() && !backwardFrontier.isEmpty()) {
+    def forward = forwardFrontier.size() <= backwardFrontier.size()
+    def frontier = forward ? forwardFrontier : backwardFrontier
+    def visited = forward ? forwardVisited : backwardVisited
+    def otherVisited = forward ? backwardVisited : forwardVisited
+    // neighbours of the current level that this side has not seen before
+    def next = g.V(frontier).both('KNOWS').id().dedup().toList().findAll { visited.add(it) }
+    if (forward) {
+        forwardDepth++
+        forwardFrontier = next
+    } else {
+        backwardDepth++
+        backwardFrontier = next
+    }
+    // the searches meet: no shorter path exists, because the levels before did not meet
+    if (next.any { otherVisited.contains(it) }) {
+        return [[shortestPathLength: forwardDepth + backwardDepth]]
+    }
+}
+// one side has no more persons to expand: no path
 return [[shortestPathLength: -1]]

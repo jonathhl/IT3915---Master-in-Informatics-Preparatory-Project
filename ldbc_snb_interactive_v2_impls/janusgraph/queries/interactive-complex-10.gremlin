@@ -21,11 +21,12 @@ g.V().has('Person', 'ldbcId', personId).as('person').
     by('ldbcId').
     by('firstName').
     by('lastName').
-    // score = posts with a tag the person is interested in - the other posts
-    by(project('postCount', 'commonPostCount').
-         by(__.in('HAS_CREATOR').hasLabel('Post').count()).
-         by(__.in('HAS_CREATOR').hasLabel('Post').where(out('HAS_TAG').where(within('interests'))).count()).
-       math('commonPostCount - (postCount - commonPostCount)')).
+    // score = posts with a tag the person is interested in - the other posts, computed in one pass
+    // over the posts: +1 for a post with such a tag, -1 for any other post (0 without posts)
+    by(__.in('HAS_CREATOR').hasLabel('Post').
+         choose(out('HAS_TAG').where(within('interests')), constant(1), constant(-1)).
+         fold().
+         map { it.get().sum() ?: 0 }).
     by('gender').
     by(out('IS_LOCATED_IN').values('name')).
   order().

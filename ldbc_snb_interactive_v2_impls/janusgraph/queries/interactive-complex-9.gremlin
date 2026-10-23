@@ -1,0 +1,21 @@
+// Q9. Recent messages by friends or friends of friends
+/*
+bindings: [ personId: 4398046511268, maxDate: 1289908800000 ]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  // friends and friends of friends
+  repeat(both('KNOWS').simplePath()).emit().times(2).
+  dedup().as('friend').
+  in('HAS_CREATOR').has('creationDate', lt(maxDate)).
+  order().
+    by('creationDate', desc).
+    by('ldbcId', asc).
+  limit(20).
+  project('personId', 'personFirstName', 'personLastName',
+          'commentOrPostId', 'commentOrPostContent', 'commentOrPostCreationDate').
+    by(select('friend').values('ldbcId')).
+    by(select('friend').values('firstName')).
+    by(select('friend').values('lastName')).
+    by('ldbcId').
+    by(coalesce(values('content'), values('imageFile'))).
+    by('creationDate')

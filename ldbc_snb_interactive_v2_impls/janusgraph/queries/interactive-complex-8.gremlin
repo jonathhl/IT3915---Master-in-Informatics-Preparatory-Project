@@ -1,0 +1,21 @@
+// Q8. Recent replies
+/*
+bindings: [ personId: 143 ]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  in('HAS_CREATOR').
+  // comments replying to the person's messages
+  in('REPLY_OF').hasLabel('Comment').
+  order().
+    by('creationDate', desc).
+    by('ldbcId', asc).
+  limit(20).as('comment').
+  out('HAS_CREATOR').
+  project('personId', 'personFirstName', 'personLastName',
+          'commentCreationDate', 'commentId', 'commentContent').
+    by('ldbcId').
+    by('firstName').
+    by('lastName').
+    by(select('comment').values('creationDate')).
+    by(select('comment').values('ldbcId')).
+    by(select('comment').values('content'))

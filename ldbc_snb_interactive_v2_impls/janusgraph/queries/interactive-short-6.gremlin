@@ -1,0 +1,23 @@
+// IS6. Forum of a message
+/*
+bindings: [ messageId: 206158431836 ]
+*/
+// a message is either a Post or a Comment: look it up with the Post index first, then the Comment index
+def message = g.V().has('Post', 'ldbcId', messageId).tryNext().orElseGet {
+    g.V().has('Comment', 'ldbcId', messageId).tryNext().orElse(null)
+}
+if (message == null) {
+    return []
+}
+
+g.V(message).
+  // follow REPLY_OF up to the post that started the thread (0 steps if the message is a post)
+  until(hasLabel('Post')).repeat(out('REPLY_OF')).
+  in('CONTAINER_OF').as('forum').
+  out('HAS_MODERATOR').as('moderator').
+  project('forumId', 'forumTitle', 'moderatorId', 'moderatorFirstName', 'moderatorLastName').
+    by(select('forum').values('ldbcId')).
+    by(select('forum').values('title')).
+    by(select('moderator').values('ldbcId')).
+    by(select('moderator').values('firstName')).
+    by(select('moderator').values('lastName'))

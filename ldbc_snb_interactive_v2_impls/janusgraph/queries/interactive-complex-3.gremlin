@@ -1,0 +1,40 @@
+// Q3. Friends and friends of friends that have been to given countries
+/*
+bindings: [
+  personId: 6597069766734,
+  countryXName: "Angola",
+  countryYName: "Colombia",
+  startDate: 1275393600000,
+  endDate: 1277812800000
+]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  // friends and friends of friends (simplePath excludes the start person)
+  repeat(both('KNOWS').simplePath()).emit().times(2).
+  dedup().
+  // the friend must not live in country X or Y
+  not(out('IS_LOCATED_IN').out('IS_PART_OF').has('name', within(countryXName, countryYName))).
+  // count the friend's messages in the time window, per country
+  project('friend', 'xCount', 'yCount').
+    by().
+    by(__.in('HAS_CREATOR').
+         has('creationDate', gte(startDate)).has('creationDate', lt(endDate)).
+         out('IS_LOCATED_IN').has('name', countryXName).
+         count()).
+    by(__.in('HAS_CREATOR').
+         has('creationDate', gte(startDate)).has('creationDate', lt(endDate)).
+         out('IS_LOCATED_IN').has('name', countryYName).
+         count()).
+  where(select('xCount').is(gt(0))).
+  where(select('yCount').is(gt(0))).
+  project('friendId', 'friendFirstName', 'friendLastName', 'xCount', 'yCount', 'xyCount').
+    by(select('friend').values('ldbcId')).
+    by(select('friend').values('firstName')).
+    by(select('friend').values('lastName')).
+    by(select('xCount')).
+    by(select('yCount')).
+    by(math('xCount + yCount')).
+  order().
+    by(select('xyCount'), desc).
+    by(select('friendId'), asc).
+  limit(20)

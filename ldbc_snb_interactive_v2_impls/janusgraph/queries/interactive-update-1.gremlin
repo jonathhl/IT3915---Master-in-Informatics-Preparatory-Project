@@ -1,0 +1,35 @@
+// INS1. Add person
+// The whole script runs in one transaction on the server, committed when the script finishes.
+// The new edges get the person's creationDate, like the edges in the LDBC data set.
+def city = g.V().has('City', 'ldbcId', cityId).next()
+
+def addPerson = g.addV('Person').
+  property('ldbcId', personId).
+  property('firstName', personFirstName).
+  property('lastName', personLastName).
+  property('gender', gender).
+  property('birthday', birthday).
+  property('creationDate', creationDate).
+  property('locationIP', locationIP).
+  property('browserUsed', browserUsed)
+// email and speaks have LIST cardinality in the schema: one property value per entry
+emails.each { addPerson = addPerson.property(list, 'email', it) }
+languages.each { addPerson = addPerson.property(list, 'speaks', it) }
+def person = addPerson.next()
+
+g.addE('IS_LOCATED_IN').from(person).to(city).property('creationDate', creationDate).iterate()
+tagIds.each { tagId ->
+    def tag = g.V().has('Tag', 'ldbcId', tagId).next()
+    g.addE('HAS_INTEREST').from(person).to(tag).property('creationDate', creationDate).iterate()
+}
+// studyAt and workAt are lists of [organisationId, year]
+studyAt.each { s ->
+    def university = g.V().has('University', 'ldbcId', s[0]).next()
+    g.addE('STUDY_AT').from(person).to(university).
+      property('creationDate', creationDate).property('classYear', s[1]).iterate()
+}
+workAt.each { w ->
+    def company = g.V().has('Company', 'ldbcId', w[0]).next()
+    g.addE('WORK_AT').from(person).to(company).
+      property('creationDate', creationDate).property('workFrom', w[1]).iterate()
+}

@@ -365,7 +365,8 @@ class PathCuration():
                   'useFrom': 'first',
                   'useUntil': lambda x: x.iloc[-1],
                 }))
-        df_out = df_out[['person1Id', 'person2Id', 'useFrom', 'useUntil']]
+        df_out = df_out[['person1Id', 'person2Id', 'useFrom', 'useUntil']]   # drop the extra `group_no` grouping-key column pandas reinserts with as_index=False
+
 
         if (parquet_output_dir):
             self.cursor.execute("""

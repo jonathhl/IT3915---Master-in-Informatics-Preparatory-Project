@@ -1,0 +1,18 @@
+// IS5. Creator of a message
+/*
+bindings: [ messageId: 206158431836 ]
+*/
+// a message is either a Post or a Comment: look it up with the Post index first, then the Comment index
+def message = g.V().has('Post', 'ldbcId', messageId).tryNext().orElseGet {
+    g.V().has('Comment', 'ldbcId', messageId).tryNext().orElse(null)
+}
+if (message == null) {
+    return []
+}
+
+g.V(message).
+  out('HAS_CREATOR').
+  project('personId', 'firstName', 'lastName').
+    by('ldbcId').
+    by('firstName').
+    by('lastName')

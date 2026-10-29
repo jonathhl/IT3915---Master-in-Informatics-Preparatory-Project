@@ -3,5 +3,7 @@
 # :params { messageId: 206158431836 }
 
 ?[messageCreationDate, messageContent] :=
-    *message{id: $messageId, creationDate: messageCreationDate, content, imageFile},
+    *post{id: $messageId, creationDate: messageCreationDate, content, imageFile},
     messageContent = coalesce(content, imageFile)
+?[messageCreationDate, messageContent] :=
+    *comment{id: $messageId, creationDate: messageCreationDate, content: messageContent}

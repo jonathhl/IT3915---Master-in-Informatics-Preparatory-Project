@@ -9,11 +9,19 @@
 # Remove the messages in _msgs from every relation that refers to them
 {
     ?[id] := *_msgs{id}
-    :rm message {id}
+    :rm post {id}
 }
 {
-    ?[message] := *_msgs{id: message}
-    :rm message_hasCreator {message}
+    ?[id] := *_msgs{id}
+    :rm comment {id}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm post_hasCreator {post}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_hasCreator {comment}
 }
 {
     ?[message] := *_msgs{id: message}

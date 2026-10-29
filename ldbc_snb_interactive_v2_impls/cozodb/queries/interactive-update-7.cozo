@@ -2,14 +2,13 @@
 # The comment replies to a post or a comment, and the other id is 0
 
 {
-    ?[id, creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost] :=
-        id = $commentId, creationDate = $creationDate, locationIP = $locationIP, browserUsed = $browserUsed,
-        content = $content, length = $length, language = null, imageFile = null, isPost = false
-    :put message {id => creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost}
+    ?[id, creationDate, locationIP, browserUsed, content, length] <-
+        [[$commentId, $creationDate, $locationIP, $browserUsed, $content, $length]]
+    :put comment {id => creationDate, locationIP, browserUsed, content, length}
 }
 {
-    ?[message, person] <- [[$commentId, $authorPersonId]]
-    :put message_hasCreator {message => person}
+    ?[comment, person] <- [[$commentId, $authorPersonId]]
+    :put comment_hasCreator {comment => person}
 }
 {
     ?[message, country] <- [[$commentId, $countryId]]

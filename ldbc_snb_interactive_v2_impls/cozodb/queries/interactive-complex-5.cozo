@@ -7,7 +7,7 @@ friend[f] := hop1[f]
 friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
 
 member[forum, f] := friend[f], *forum_hasMember{person: f, forum, creationDate: joinDate}, joinDate > $minDate
-post[forum, p] := member[forum, f], *message_hasCreator{person: f, message: p}, *forum_containerOf{post: p, forum}
+post[forum, p] := member[forum, f], *post_hasCreator{person: f, post: p}, *forum_containerOf{post: p, forum}
 hasPost[forum] := post[forum, p]
 postTotal[forum, count(p)] := post[forum, p]
 forumCount[forum, n] := postTotal[forum, n]

@@ -2,9 +2,10 @@
 #
 # :params { person1Id: 14, person2Id: 27 }
 
-reply[a, b, c] := *comment_replyOf{comment: c, parent: m},
-    *message_hasCreator{message: c, person: a},
-    *message_hasCreator{message: m, person: b},
+parentCreator[c, b] := *comment_replyOf{comment: c, parent: m}, *post_hasCreator{post: m, person: b}
+parentCreator[c, b] := *comment_replyOf{comment: c, parent: m}, *comment_hasCreator{comment: m, person: b}
+reply[a, b, c] := parentCreator[c, b],
+    *comment_hasCreator{comment: c, person: a},
     *knows{person1: a, person2: b}
 interaction[a, b, c] := reply[a, b, c]
 interaction[a, b, c] := reply[b, a, c]

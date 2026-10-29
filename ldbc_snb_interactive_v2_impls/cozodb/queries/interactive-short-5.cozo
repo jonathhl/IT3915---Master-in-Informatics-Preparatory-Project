@@ -2,6 +2,9 @@
 #
 # :params { messageId: 206158431836 }
 
+creator[p] := *post_hasCreator{post: $messageId, person: p}
+creator[p] := *comment_hasCreator{comment: $messageId, person: p}
+
 ?[personId, firstName, lastName] :=
-    *message_hasCreator{message: $messageId, person: personId},
+    creator[personId],
     *person{id: personId, firstName, lastName}

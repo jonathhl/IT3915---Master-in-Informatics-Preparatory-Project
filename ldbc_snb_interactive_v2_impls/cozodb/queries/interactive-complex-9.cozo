@@ -9,8 +9,13 @@
 
     ?[messageCreationDate, messageId, personId] :=
         friend[personId],
-        *message_hasCreator{person: personId, message: messageId},
-        *message{id: messageId, creationDate: messageCreationDate},
+        *post_hasCreator{person: personId, post: messageId},
+        *post{id: messageId, creationDate: messageCreationDate},
+        messageCreationDate < $maxDate
+    ?[messageCreationDate, messageId, personId] :=
+        friend[personId],
+        *comment_hasCreator{person: personId, comment: messageId},
+        *comment{id: messageId, creationDate: messageCreationDate},
         messageCreationDate < $maxDate
 
     :order -messageCreationDate, messageId
@@ -18,10 +23,13 @@
     :replace _recent {messageCreationDate, messageId, personId}
 }
 {
+    body[m, messageContent] := *_recent{messageId: m}, *post{id: m, content, imageFile},
+        messageContent = coalesce(content, imageFile)
+    body[m, messageContent] := *_recent{messageId: m}, *comment{id: m, content: messageContent}
+
     ?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
         *_recent{messageCreationDate, messageId, personId},
-        *message{id: messageId, content, imageFile},
-        messageContent = coalesce(content, imageFile),
+        body[messageId, messageContent],
         *person{id: personId, firstName: personFirstName, lastName: personLastName}
 
     :order -messageCreationDate, messageId

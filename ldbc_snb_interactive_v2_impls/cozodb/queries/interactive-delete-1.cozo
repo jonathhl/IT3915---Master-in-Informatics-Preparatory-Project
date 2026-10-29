@@ -8,7 +8,8 @@
     :replace _forums {forum}
 }
 {
-    thread[m] := *message_hasCreator{person: $personId, message: m}
+    thread[m] := *post_hasCreator{person: $personId, post: m}
+    thread[m] := *comment_hasCreator{person: $personId, comment: m}
     thread[m] := *_forums{forum}, *forum_containerOf{forum, post: m}
     thread[m] := thread[parent], *comment_replyOf{parent, comment: m}
     ?[id] := thread[id]
@@ -17,11 +18,19 @@
 # Remove the messages in _msgs from every relation that refers to them
 {
     ?[id] := *_msgs{id}
-    :rm message {id}
+    :rm post {id}
 }
 {
-    ?[message] := *_msgs{id: message}
-    :rm message_hasCreator {message}
+    ?[id] := *_msgs{id}
+    :rm comment {id}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm post_hasCreator {post}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_hasCreator {comment}
 }
 {
     ?[message] := *_msgs{id: message}

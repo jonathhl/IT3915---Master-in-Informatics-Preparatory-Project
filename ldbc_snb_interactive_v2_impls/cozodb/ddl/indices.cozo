@@ -16,5 +16,6 @@
 {::index create forum_hasMember:person {person}}
 {::index create forum_hasModerator:person {person}}
 {::index create forum_containerOf:forum {forum}}
-{::index create message_hasCreator:person {person}}
+{::index create post_hasCreator:person {person}}
+{::index create comment_hasCreator:person {person}}
 {::index create comment_replyOf:parent {parent}}

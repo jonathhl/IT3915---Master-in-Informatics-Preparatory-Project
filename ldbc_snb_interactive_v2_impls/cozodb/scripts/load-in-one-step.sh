@@ -36,3 +36,4 @@ scripts/delete-database.sh
 scripts/start.sh
 scripts/create-schema.sh
 scripts/load-data.sh
+scripts/create-indices.sh

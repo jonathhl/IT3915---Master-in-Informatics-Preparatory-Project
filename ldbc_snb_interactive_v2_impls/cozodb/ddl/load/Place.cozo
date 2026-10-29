@@ -1,0 +1,4 @@
+# static/Place: id|name|url|type
+csv[id, name, url, type] <~ CsvReader(url: '__FILE__', types: ['Int', 'String', 'String', 'String'], has_headers: false, delimiter: '|')
+?[id, name, url, type] := csv[id, name, url, type]
+:put place {id => name, url, type}

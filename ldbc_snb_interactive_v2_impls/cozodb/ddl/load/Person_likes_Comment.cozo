@@ -1,0 +1,4 @@
+# dynamic/Person_likes_Comment: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[person, message, creationDate] := csv[creationDate, src, dst], person = src, message = dst
+:put person_likes {person, message => creationDate}

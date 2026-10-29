@@ -1,0 +1,4 @@
+# static/Organisation: id|type|name|url
+csv[id, type, name, url] <~ CsvReader(url: '__FILE__', types: ['Int', 'String', 'String', 'String'], has_headers: false, delimiter: '|')
+?[id, type, name, url] := csv[id, type, name, url]
+:put organisation {id => type, name, url}

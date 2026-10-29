@@ -1,0 +1,4 @@
+# dynamic/Forum_hasTag_Tag: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[forum, tag] := csv[creationDate, src, dst], forum = src, tag = dst
+:put forum_hasTag {forum, tag}

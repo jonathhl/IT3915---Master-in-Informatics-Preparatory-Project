@@ -1,0 +1,9 @@
+# dynamic/Person: creationDate|id|firstName|lastName|gender|birthday|locationIP|browserUsed|speaks|email
+# speaks and email are ';'-separated lists
+csv[creationDate, id, firstName, lastName, gender, birthday, locationIP, browserUsed, speaksRaw, emailRaw] <~
+    CsvReader(url: '__FILE__', types: ['Int', 'Int', 'String', 'String', 'String', 'Int', 'String', 'String', 'String', 'String'], has_headers: false, delimiter: '|')
+?[id, firstName, lastName, gender, birthday, creationDate, locationIP, browserUsed, speaks, email] :=
+    csv[creationDate, id, firstName, lastName, gender, birthday, locationIP, browserUsed, speaksRaw, emailRaw],
+    speaks = regex_extract(speaksRaw, '[^;]+'),
+    email = regex_extract(emailRaw, '[^;]+')
+:put person {id => firstName, lastName, gender, birthday, creationDate, locationIP, browserUsed, speaks, email}

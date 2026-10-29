@@ -1,0 +1,4 @@
+# static/Tag_hasType_TagClass: src|dst
+csv[src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int'], has_headers: false, delimiter: '|')
+?[tag, tagclass] := csv[src, dst], tag = src, tagclass = dst
+:put tag_hasType {tag => tagclass}

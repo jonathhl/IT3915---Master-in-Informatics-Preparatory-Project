@@ -1,0 +1,4 @@
+# dynamic/Comment_replyOf_Post: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[comment, parent] := csv[creationDate, src, dst], comment = src, parent = dst
+:put comment_replyOf {comment => parent}

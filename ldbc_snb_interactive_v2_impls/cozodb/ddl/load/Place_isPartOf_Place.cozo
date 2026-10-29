@@ -1,0 +1,4 @@
+# static/Place_isPartOf_Place: src|dst
+csv[src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int'], has_headers: false, delimiter: '|')
+?[place, parent] := csv[src, dst], place = src, parent = dst
+:put place_isPartOf {place => parent}

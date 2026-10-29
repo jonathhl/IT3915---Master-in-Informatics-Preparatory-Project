@@ -1,0 +1,11 @@
+# dynamic/Post: creationDate|id|imageFile|locationIP|browserUsed|language|content|length
+# Empty fields become null, so coalesce(content, imageFile) works as in Cypher
+csv[creationDate, id, imageFileRaw, locationIP, browserUsed, languageRaw, contentRaw, length] <~
+    CsvReader(url: '__FILE__', types: ['Int', 'Int', 'String', 'String', 'String', 'String', 'String', 'Int'], has_headers: false, delimiter: '|')
+?[id, creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost] :=
+    csv[creationDate, id, imageFileRaw, locationIP, browserUsed, languageRaw, contentRaw, length],
+    content = if(contentRaw == '', null, contentRaw),
+    language = if(languageRaw == '', null, languageRaw),
+    imageFile = if(imageFileRaw == '', null, imageFileRaw),
+    isPost = true
+:put message {id => creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost}

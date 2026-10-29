@@ -1,0 +1,29 @@
+# Edge relations, one per edge type. Edges that every source node has exactly once
+# (e.g. a message's creator) are keyed by the source only, others by both endpoints.
+# Lookups in the reverse direction go through the indices in indices.cozo.
+
+# Static
+{:create place_isPartOf {place: Int => parent: Int}}
+{:create organisation_isLocatedIn {organisation: Int => place: Int}}
+{:create tag_hasType {tag: Int => tagclass: Int}}
+{:create tagclass_isSubclassOf {tagclass: Int => parent: Int}}
+
+# Person. knows holds both directions of every friendship, so traversals never need a union
+{:create knows {person1: Int, person2: Int => creationDate: Int}}
+{:create person_isLocatedIn {person: Int => city: Int}}
+{:create person_hasInterest {person: Int, tag: Int}}
+{:create person_studyAt {person: Int, organisation: Int => classYear: Int}}
+{:create person_workAt {person: Int, organisation: Int => workFrom: Int}}
+{:create person_likes {person: Int, message: Int => creationDate: Int}}
+
+# Forum
+{:create forum_hasMember {forum: Int, person: Int => creationDate: Int}}
+{:create forum_hasModerator {forum: Int => person: Int}}
+{:create forum_hasTag {forum: Int, tag: Int}}
+{:create forum_containerOf {post: Int => forum: Int}}
+
+# Message (post or comment). parent in comment_replyOf is a post or a comment
+{:create message_hasCreator {message: Int => person: Int}}
+{:create message_hasTag {message: Int, tag: Int}}
+{:create message_isLocatedIn {message: Int => country: Int}}
+{:create comment_replyOf {comment: Int => parent: Int}}

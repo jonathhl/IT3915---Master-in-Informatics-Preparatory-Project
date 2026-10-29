@@ -48,20 +48,13 @@ CREATE QUERY interactive_short_2(VERTEX<Person> personId) FOR GRAPH ldbc_snb_tig
     SELECT m FROM RecentMessages:m
     POST-ACCUM m.@origins += m;
 
-  // Recent posts are their own root; recent comments walk up the reply chain
-  RootPosts = SELECT m FROM Posts:m    WHERE m.@origins.size() > 0;
-  Walking   = SELECT m FROM Comments:m WHERE m.@origins.size() > 0;
+  RootPosts       = SELECT m FROM Posts:m    WHERE m.@origins.size() > 0;
+  RecentComments  = SELECT m FROM Comments:m WHERE m.@origins.size() > 0;
 
-  WHILE Walking.size() > 0 DO
-      Reached =
-        SELECT p FROM Walking:c -(REPLY_OF>:e)- Post:p
-        ACCUM p.@origins += c.@origins;
-      RootPosts = RootPosts UNION Reached;
-
-      Walking =
-        SELECT n FROM Walking:c -(REPLY_OF>:e)- Comment:n
-        ACCUM n.@origins += c.@origins;
-  END;
+  ReachedPosts =
+    SELECT p FROM RecentComments:c -(REPLY_OF>*1..)- Post:p
+    ACCUM p.@origins += c;
+  RootPosts = RootPosts UNION ReachedPosts;
 
   Unused1 =
     SELECT author

@@ -23,9 +23,9 @@ CREATE QUERY interactive_complex_5(VERTEX<Person> personId, INT minDate) FOR GRA
         ACCUM forum.@members += p;
 
     Unused1 =
-        SELECT post
-        FROM ForumMembers:forum -(CONTAINER_OF>:e)- Post:post -(POST_HAS_CREATOR>:e2)- Person:creator
-        WHERE forum.@members.contains(creator)
+        SELECT forum
+        FROM Friends:p -(POST_HAS_CREATOR_REVERSE>:e)- Post:post -(CONTAINER_OF_REVERSE>:e2)- Forum:forum
+        WHERE forum.@members.contains(p)
         ACCUM forum.@postCount += 1;
 
     Result =

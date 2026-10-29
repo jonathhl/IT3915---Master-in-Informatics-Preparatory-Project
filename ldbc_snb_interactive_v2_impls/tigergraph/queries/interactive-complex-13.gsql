@@ -4,29 +4,42 @@
 //
 CREATE QUERY interactive_complex_13(VERTEX<Person> person1Id, VERTEX<Person> person2Id) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
-    OrAccum<BOOL> @visited;
+    OrAccum<BOOL> @seenFrom1;
+    OrAccum<BOOL> @seenFrom2;
+    SumAccum<INT> @dist1;
+    SumAccum<INT> @dist2;
     OrAccum<BOOL> @@found;
-    INT distance = 0;
+    MinAccum<INT> @@shortest;
+    INT depth1 = 0;
+    INT depth2 = 0;
+    INT distance = -1;
 
-    Start = {person1Id};
-    Start = SELECT s FROM Start:s POST-ACCUM s.@visited = true;
+    Side1 = {person1Id};
+    Side1 = SELECT s FROM Side1:s POST-ACCUM s.@seenFrom1 = true;
+    Side2 = {person2Id};
+    Side2 = SELECT s FROM Side2:s
+            POST-ACCUM s.@seenFrom2 = true,
+                       IF s.@seenFrom1 == true THEN @@found += true, @@shortest += 0 END;
 
-    IF person1Id == person2Id THEN
-        @@found += true;
+    // Expand the smaller side one full level at a time; the first level where the sides meet holds the shortest path
+    WHILE @@found == false AND Side1.size() > 0 AND Side2.size() > 0 DO
+        IF Side1.size() <= Side2.size() THEN
+            depth1 = depth1 + 1;
+            Side1 = SELECT c FROM Side1:p -(KNOWS:e)- Person:c
+                    WHERE c.@seenFrom1 == false
+                    POST-ACCUM c.@seenFrom1 = true, c.@dist1 = depth1,
+                               IF c.@seenFrom2 == true THEN @@found += true, @@shortest += depth1 + c.@dist2 END;
+        ELSE
+            depth2 = depth2 + 1;
+            Side2 = SELECT c FROM Side2:p -(KNOWS:e)- Person:c
+                    WHERE c.@seenFrom2 == false
+                    POST-ACCUM c.@seenFrom2 = true, c.@dist2 = depth2,
+                               IF c.@seenFrom1 == true THEN @@found += true, @@shortest += depth2 + c.@dist1 END;
+        END;
     END;
 
-    Frontier = Start;
-    WHILE @@found == false AND Frontier.size() > 0 DO
-        Frontier =
-            SELECT c FROM Frontier:p -(KNOWS:e)- Person:c
-            WHERE c.@visited == false
-            ACCUM IF c == person2Id THEN @@found += true END
-            POST-ACCUM c.@visited = true;
-        distance = distance + 1;
-    END;
-
-    IF @@found == false THEN
-        distance = -1;
+    IF @@found == true THEN
+        distance = @@shortest;
     END;
 
     PRINT distance AS shortestPathLength;

@@ -4,8 +4,6 @@ This directory contains the [CozoDB](https://www.cozodb.org)/CozoScript implemen
 
 This extension has been developed as a part of a preparatory project for a master thesis in the subject IT3915 at the Norwegian University of Science and Technology. It follows the structure of the TigerGraph implementation in this repository, and its queries are ports of the Neo4j/Cypher reference implementation. The following documentation should guide you through running a comparable benchmark of CozoDB. The design decisions are listed at the end.
 
-> **Status:** the scripts, schema, load templates and queries have not been run against a live CozoDB yet. They were written against the Cozo 0.7.6 source code and checked statically (see [Verification status](#verification-status)). Expect a round of fixes on the first run.
-
 ## Setup
 
 The benchmark scripts (Bash) and the LDBC driver (Java 17) run on the host machine, while CozoDB runs in a Docker container. The requirements are:
@@ -106,55 +104,3 @@ To run everything in one go: run `setup-ldbc-native.sh`, generate the data with 
 * **Same input data as TigerGraph,** so `scripts/generate-all.sh` needs no CozoDB-specific step.
 * **One load template per CSV directory.** Cozo's `CsvReader` reads one file per call, so `scripts/load-data.sh` runs `ddl/load/<Entity>.cozo` once per part file, with `__FILE__` replaced by the file's path inside the container (the CSV directory is mounted read-only on `/csv`). This avoids concatenating the part files.
 * **Indices are created after the load** (`scripts/create-indices.sh`). Cozo fills an index from the existing rows when it is created, which is cheaper than maintaining every index row by row during the bulk load.
-
-### Schema (`ddl/`)
-
-* **Posts and comments share one `message` relation,** with an `isPost` flag, like the `Message` label in Cypher. Message ids are unique across posts and comments, and many queries (IC2, IC7, IC9, IS2, IS4–IS7) treat both alike. Their edges are merged the same way (`message_hasCreator`, `message_hasTag`, `message_isLocatedIn`, `comment_replyOf` with a post or comment as parent).
-* **Empty `content`, `imageFile` and `language` fields of posts are stored as null,** so `coalesce(content, imageFile)` behaves as in Cypher (the Cypher insert query does the same).
-* **One relation per edge type.** Edges that each source node has exactly once are keyed by the source (e.g. `message_hasCreator {message => person}`, `forum_containerOf {post => forum}`), others by both endpoints. Reverse lookups go through indices, which Cozo uses automatically when a query binds an index's first column.
-* **`knows` is stored in both directions,** so traversals never need a union. IU8 and DEL8 write and remove both directions.
-* **`speaks` and `email` are lists on `person`,** split from the `;`-separated CSV fields with `regex_extract`, as Cozo has no `split` function.
-
-### Queries (`queries/`)
-
-* **Ported from the Cypher reference implementation**, so results can be cross-validated against `cypher/validation_params.json`. The result limits (10 or 20) are written in the queries, as in Cypher.
-* **Result column names are the variable names in each query's `?[...]` head,** and match the names `CozoDBDb.toResult` reads (the same names as the TigerGraph connector).
-* **Counts are taken over distinct rows.** Cozo aggregates over all rows of a rule body (a bag), while plain rule results are sets. So each count first collects the distinct tuples in a rule of its own, which gives Cypher's `count(DISTINCT ...)` behaviour.
-* **Reads that would otherwise fetch details for many rows keep only the top rows first.** IC9 stores its 20 most recent messages in a temporary relation (`_recent`), and looks up the persons and contents only for those.
-* **IC1** finds the persons with the given first name first (through an index), and computes their distance by meeting the start person's 1- and 2-hop neighbourhoods, instead of expanding everyone 3 hops away.
-* **IC10** reads a birthday's month and day from `format_timestamp` (UTC), like `datetime({epochMillis: ...})` in Cypher.
-* **IC12** also matches a tag whose own name equals the tag class name, as the Cypher query does.
-* **IC13** uses Cozo's `ShortestPathBFS`. It returns no path when the start and goal are the same person, so the query answers that case (0) separately.
-* **IC14** uses `ShortestPathDijkstra`. As in the Cypher and TigerGraph implementations, only `knows` pairs with at least one interaction are edges, weighted `max(round(40 - sqrt(n)), 1)`. Like the Cypher reference, which projects a GDS graph on every call, the weights are computed for the whole graph on every call, which makes IC14 the most expensive query. When several paths have the same cost, which one is returned is arbitrary, as in Cypher.
-* **IS2** uses `coalesce(imageFile, content)`, in that order, as the Cypher query does.
-* **Multi-relation inserts and the deletes are chained scripts** (`{...} {...}`), which Cozo runs as one transaction.
-* **Deletes remove every edge of the removed nodes explicitly,** as Cozo has no `DETACH DELETE`. DEL1, DEL4, DEL6 and DEL7 first collect the messages (and forums) to remove into temporary relations (`_msgs`, `_forums`), while the reply edges still exist, then remove them from every relation that refers to them.
-* **DEL1** removes the person's Album and Wall forums with their content. Other forums the person moderated stay, without a moderator, as with `DETACH DELETE` in Cypher.
-* **IU7** uses `max(replyToPostId, replyToCommentId)` as the parent, as the driver sets the unused one to 0.
-
-### Driver connector (`src/`)
-
-* **`CozoDBConnectionState`** posts `{"script", "params"}` to `/text-query`, and turns Cozo's `headers`/`rows` response into one map per row. It throws a `DbException` with Cozo's formatted error (`display`) when a query fails.
-* **The HTTP client uses HTTP/1.1,** as the default HTTP/2 makes Java's client try an h2c upgrade on plain `http://`.
-* **No converter class.** Jackson writes the parameters into the JSON body, and the query store passes dates as epoch milliseconds.
-* **IU1 passes universities and companies as `[organisationId, year]` lists,** unpacked with `get()` in the query, as CozoScript accepts lists of lists as parameters.
-* **IC10 uses the parameter name `month`.** The TigerGraph connector uses `birthdayMonth` because `month` is a GSQL function.
-
-### Driver configuration (`driver/`)
-
-* **Copied from `tigergraph/driver/`.** The connection settings are only `endpoint` and `queryDir`, and the `db` class is `CozoDBInteractiveDb`.
-* **The block of short read, insert and delete settings that was repeated** at the end of TigerGraph's `benchmark*.properties` files is not repeated here.
-
-## Verification status
-
-Checked:
-
-* The connector compiles and `scripts/build.sh`'s Maven step packages the jar.
-* Every CozoScript construct used (`CsvReader` options, `regex_extract`, `format_timestamp`, `slice_string`, `if`, `coalesce`, chained scripts, temporary `_` relations, `:replace`/`:put`/`:rm`, indices, `ShortestPathBFS`, `ShortestPathDijkstra`) was looked up in the Cozo 0.7.6 source, including operator precedence (`%` binds looser than `+` in CozoScript).
-* Scripted checks: every column read in `CozoDBDb.toResult` appears in the head of its query, every `$parameter` in a query is supplied by its Java parameter map, every relation and column used in the queries and load templates exists in the schema (and every `:put` covers all columns), and every rule is used with the arity it is defined with.
-
-Not yet checked (needs a run on the Linux machine):
-
-* Building the image and starting the container.
-* That the schema, load templates and queries parse and return the results of the Cypher reference (`driver/validate.sh`).
-* Load and query performance, and whether concurrent writes with `thread_count=8` ever conflict in Cozo's RocksDB transactions.

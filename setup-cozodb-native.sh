@@ -117,9 +117,9 @@ echo "==== 7. Smoke check: row counts and one query over HTTP (the path the driv
 . scripts/vars.sh
 COZO_URL="http://localhost:${COZODB_PORT}/text-query"
 
-echo "Person and message counts, from the host over ${COZO_URL}:"
+echo "Person, post and comment counts, from the host over ${COZO_URL}:"
 if ! curl --silent --show-error --fail -H 'Content-Type: application/json' \
-    -d '{"script": "p[count(id)] := *person{id}\nm[count(id)] := *message{id}\n?[persons, messages] := p[persons], m[messages]"}' \
+    -d '{"script": "p[count(id)] := *person{id}\npo[count(id)] := *post{id}\nc[count(id)] := *comment{id}\n?[persons, posts, comments] := p[persons], po[posts], c[comments]"}' \
     "${COZO_URL}"; then
   echo
   echo "ERROR: the HTTP call from the host failed, so the driver will fail the same way."

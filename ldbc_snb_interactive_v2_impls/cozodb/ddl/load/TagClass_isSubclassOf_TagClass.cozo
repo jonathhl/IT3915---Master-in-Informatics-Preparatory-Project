@@ -1,0 +1,4 @@
+# static/TagClass_isSubclassOf_TagClass: src|dst
+csv[src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int'], has_headers: false, delimiter: '|')
+?[tagclass, parent] := csv[src, dst], tagclass = src, parent = dst
+:put tagclass_isSubclassOf {tagclass => parent}

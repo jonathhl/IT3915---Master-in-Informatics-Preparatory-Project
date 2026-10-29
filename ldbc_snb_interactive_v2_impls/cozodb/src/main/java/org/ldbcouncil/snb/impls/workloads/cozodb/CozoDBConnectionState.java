@@ -6,7 +6,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import org.ldbcouncil.snb.driver.DbException;
 import org.ldbcouncil.snb.impls.workloads.BaseDbConnectionState;
 import org.ldbcouncil.snb.impls.workloads.QueryStore;
-import org.ldbcouncil.snb.impls.workloads.tigergraph.converter.CozoDBConverter;
 
 import java.io.IOException;
 import java.net.URI;
@@ -37,7 +36,8 @@ public class CozoDBConnectionState<TDbQueryStore extends QueryStore> extends Bas
         }
         queryEndpoint = URI.create(endpoint + "/text-query");
 
-        client = HttpClient.newHttpClient();
+        // HTTP/1.1, as the default HTTP/2 makes the client try an h2c upgrade on plain http
+        client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     }
 
     public List<Map<String, Object>> runQuery(String script, Map<String, Object> parameters) throws DbException {

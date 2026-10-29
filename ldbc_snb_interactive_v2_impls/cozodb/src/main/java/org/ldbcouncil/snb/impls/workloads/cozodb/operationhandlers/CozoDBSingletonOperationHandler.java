@@ -10,7 +10,7 @@ import java.text.ParseException;
 import java.util.List;
 import java.util.Map;
 
-public abstract class CozoDBSingletionOperationHandler<TOperation extends Operation<TOperationResult>, TOperationResult>
+public abstract class CozoDBSingletonOperationHandler<TOperation extends Operation<TOperationResult>, TOperationResult>
         implements SingletonOperationHandler<TOperationResult,TOperation,CozoDBConnectionState>
 {
     public abstract TOperationResult toResult( Map<String, Object> row ) throws ParseException;

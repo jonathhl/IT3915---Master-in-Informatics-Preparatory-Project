@@ -1,0 +1,16 @@
+# IC4. New topics
+#
+# :params { personId: 4398046511333, startDate: 1275350400000, endDate: 1277856000000 }
+
+friend[f] := *knows{person1: $personId, person2: f}
+post[p, creationDate] := friend[f], *message_hasCreator{person: f, message: p}, *message{id: p, creationDate, isPost: true}
+postTag[t, p, creationDate] := post[p, creationDate], *message_hasTag{message: p, tag: t}
+
+inRange[t, p] := postTag[t, p, creationDate], creationDate >= $startDate, creationDate < $endDate
+before[t] := postTag[t, p, creationDate], creationDate < $startDate
+tagCount[t, count(p)] := inRange[t, p]
+
+?[tagName, postCount] := tagCount[t, postCount], not before[t], *tag{id: t, name: tagName}
+
+:order -postCount, tagName
+:limit 10

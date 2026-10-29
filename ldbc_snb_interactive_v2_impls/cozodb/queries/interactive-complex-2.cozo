@@ -1,0 +1,16 @@
+# IC2. Recent messages by your friends
+#
+# :params { personId: 10995116278009, maxDate: 1287230400000 }
+
+friend[f] := *knows{person1: $personId, person2: f}
+
+?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
+    friend[personId],
+    *message_hasCreator{person: personId, message: messageId},
+    *message{id: messageId, creationDate: messageCreationDate, content, imageFile},
+    messageCreationDate < $maxDate,
+    messageContent = coalesce(content, imageFile),
+    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+:order -messageCreationDate, messageId
+:limit 20

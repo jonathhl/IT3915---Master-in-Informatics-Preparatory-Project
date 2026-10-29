@@ -1,0 +1,42 @@
+# IC1. Transitive friends with certain name
+#
+# :params { personId: 4398046511333, firstName: "Jose" }
+
+cand[f] := *person{id: f, firstName: $firstName}, f != $personId
+hop1[x] := *knows{person1: $personId, person2: x}
+hop2[y] := hop1[x], *knows{person1: x, person2: y}
+
+dist[f, d] := cand[f], hop1[f], d = 1
+dist[f, d] := cand[f], *knows{person1: f, person2: x}, hop1[x], d = 2
+dist[f, d] := cand[f], *knows{person1: f, person2: y}, hop2[y], d = 3
+minDist[f, min(d)] := dist[f, d]
+
+uniRow[f, u] := minDist[f, d], *person_studyAt{person: f, organisation: o, classYear: year},
+    *organisation{id: o, name: orgName}, *organisation_isLocatedIn{organisation: o, place: city}, *place{id: city, name: cityName},
+    u = [orgName, year, cityName]
+hasUni[f] := uniRow[f, u]
+uniList[f, collect(u)] := uniRow[f, u]
+unis[f, l] := uniList[f, l]
+unis[f, l] := minDist[f, d], not hasUni[f], l = []
+
+companyRow[f, c] := minDist[f, d], *person_workAt{person: f, organisation: o, workFrom: year},
+    *organisation{id: o, name: orgName}, *organisation_isLocatedIn{organisation: o, place: country}, *place{id: country, name: countryName},
+    c = [orgName, year, countryName]
+hasCompany[f] := companyRow[f, c]
+companyList[f, collect(c)] := companyRow[f, c]
+companies[f, l] := companyList[f, l]
+companies[f, l] := minDist[f, d], not hasCompany[f], l = []
+
+?[friendId, friendLastName, distanceFromPerson, friendBirthday, friendCreationDate, friendGender, friendBrowserUsed,
+  friendLocationIp, friendEmails, friendLanguages, friendCityName, friendUniversities, friendCompanies] :=
+    minDist[friendId, distanceFromPerson],
+    *person{id: friendId, lastName: friendLastName, birthday: friendBirthday, creationDate: friendCreationDate,
+            gender: friendGender, browserUsed: friendBrowserUsed, locationIP: friendLocationIp,
+            email: friendEmails, speaks: friendLanguages},
+    *person_isLocatedIn{person: friendId, city},
+    *place{id: city, name: friendCityName},
+    unis[friendId, friendUniversities],
+    companies[friendId, friendCompanies]
+
+:order distanceFromPerson, friendLastName, friendId
+:limit 20

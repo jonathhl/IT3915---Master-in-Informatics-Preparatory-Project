@@ -1,0 +1,19 @@
+# IC5. New groups
+#
+# :params { personId: 6597069766734, minDate: 1288612800000 }
+
+hop1[f] := *knows{person1: $personId, person2: f}
+friend[f] := hop1[f]
+friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
+
+member[forum, f] := friend[f], *forum_hasMember{person: f, forum, creationDate: joinDate}, joinDate > $minDate
+post[forum, p] := member[forum, f], *message_hasCreator{person: f, message: p}, *forum_containerOf{post: p, forum}
+hasPost[forum] := post[forum, p]
+postTotal[forum, count(p)] := post[forum, p]
+forumCount[forum, n] := postTotal[forum, n]
+forumCount[forum, n] := member[forum, f], not hasPost[forum], n = 0
+
+?[forumTitle, postCount, forumId] := forumCount[forumId, postCount], *forum{id: forumId, title: forumTitle}
+
+:order -postCount, forumId
+:limit 20

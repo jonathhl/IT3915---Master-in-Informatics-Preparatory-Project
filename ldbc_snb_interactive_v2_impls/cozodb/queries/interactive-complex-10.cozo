@@ -1,0 +1,36 @@
+# IC10. Friend recommendation
+#
+# :params { personId: 4398046511333, month: 5 }
+
+hop1[f] := *knows{person1: $personId, person2: f}
+fof[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId, not hop1[f]
+
+cand[f] := fof[f], *person{id: f, birthday},
+    timestamp = format_timestamp(birthday / 1000),
+    month = to_int(slice_string(timestamp, 5, 7)),
+    day = to_int(slice_string(timestamp, 8, 10)),
+    nextMonth = ($month % 12) + 1,
+    (month == $month && day >= 21) || (month == nextMonth && day < 22)
+
+post[f, p] := cand[f], *message_hasCreator{person: f, message: p}, *message{id: p, isPost: true}
+interest[t] := *person_hasInterest{person: $personId, tag: t}
+commonPost[f, p] := post[f, p], *message_hasTag{message: p, tag: t}, interest[t]
+
+hasPost[f] := post[f, p]
+hasCommonPost[f] := commonPost[f, p]
+postTotal[f, count(p)] := post[f, p]
+commonTotal[f, count(p)] := commonPost[f, p]
+posts[f, n] := postTotal[f, n]
+posts[f, n] := cand[f], not hasPost[f], n = 0
+commonPosts[f, n] := commonTotal[f, n]
+commonPosts[f, n] := cand[f], not hasCommonPost[f], n = 0
+
+?[personId, personFirstName, personLastName, commonInterestScore, personGender, personCityName] :=
+    posts[personId, postCount], commonPosts[personId, commonPostCount],
+    commonInterestScore = commonPostCount - (postCount - commonPostCount),
+    *person{id: personId, firstName: personFirstName, lastName: personLastName, gender: personGender},
+    *person_isLocatedIn{person: personId, city},
+    *place{id: city, name: personCityName}
+
+:order -commonInterestScore, personId
+:limit 10

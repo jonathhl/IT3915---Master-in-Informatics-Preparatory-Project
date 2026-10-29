@@ -1,0 +1,25 @@
+# IC12. Expert search
+#
+# :params { personId: 10995116278009, tagClassName: "Monarch" }
+
+tagClass[tc] := *tagclass{id: tc, name: $tagClassName}
+tagClass[tc] := tagClass[parent], *tagclass_isSubclassOf{parent, tagclass: tc}
+validTag[t] := tagClass[tc], *tag_hasType{tagclass: tc, tag: t}
+validTag[t] := *tag{id: t, name: $tagClassName}
+
+friend[f] := *knows{person1: $personId, person2: f}
+reply[f, c, t] := friend[f], *message_hasCreator{person: f, message: c},
+    *comment_replyOf{comment: c, parent: p}, *message{id: p, isPost: true},
+    *message_hasTag{message: p, tag: t}, validTag[t]
+
+replyComment[f, c] := reply[f, c, t]
+replyTagName[f, name] := reply[f, c, t], *tag{id: t, name}
+replyTotal[f, count(c)] := replyComment[f, c]
+tagNameList[f, collect(name)] := replyTagName[f, name]
+
+?[personId, personFirstName, personLastName, tagNames, replyCount] :=
+    replyTotal[personId, replyCount], tagNameList[personId, tagNames],
+    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+:order -replyCount, personId
+:limit 20

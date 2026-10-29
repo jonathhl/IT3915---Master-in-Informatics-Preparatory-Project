@@ -1,0 +1,18 @@
+# IC14. Trusted connection paths
+#
+# :params { person1Id: 14, person2Id: 27 }
+
+reply[a, b, c] := *comment_replyOf{comment: c, parent: m},
+    *message_hasCreator{message: c, person: a},
+    *message_hasCreator{message: m, person: b},
+    *knows{person1: a, person2: b}
+interaction[a, b, c] := reply[a, b, c]
+interaction[a, b, c] := reply[b, a, c]
+interactionTotal[a, b, count(c)] := interaction[a, b, c]
+weighted[a, b, w] := interactionTotal[a, b, n], w = max(round(40 - sqrt(n)), 1)
+
+start[p] <- [[$person1Id]]
+goal[p] <- [[$person2Id]]
+path[s, g, cost, route] <~ ShortestPathDijkstra(weighted[], start[], goal[])
+
+?[personIdsInPath, pathWeight] := path[s, g, pathWeight, personIdsInPath], is_finite(pathWeight)

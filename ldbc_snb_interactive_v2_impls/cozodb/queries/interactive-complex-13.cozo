@@ -1,0 +1,11 @@
+# IC13. Single shortest path
+#
+# :params { person1Id: 8796093022390, person2Id: 8796093022357 }
+
+start[p] <- [[$person1Id]]
+goal[p] <- [[$person2Id]]
+path[s, g, route] <~ ShortestPathBFS(*knows[], start[], goal[])
+
+?[shortestPathLength] := path[s, g, route], $person1Id != $person2Id,
+    shortestPathLength = if(is_null(route), -1, length(route) - 1)
+?[shortestPathLength] := shortestPathLength = 0, $person1Id == $person2Id

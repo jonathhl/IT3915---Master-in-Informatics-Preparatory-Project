@@ -86,6 +86,7 @@
                 <module>umbra</module>
                 <module>tigergraph</module>
                 <module>cozodb</module>
+                <module>janusgraph</module>
           </modules>
         </profile>
         <profile>
@@ -122,6 +123,12 @@
             <id>cozodb</id>
             <modules>
                 <module>cozodb</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>janusgraph</id>
+            <modules>
+                <module>janusgraph</module>
             </modules>
         </profile>
     </profiles>

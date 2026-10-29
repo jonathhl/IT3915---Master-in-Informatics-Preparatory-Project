@@ -11,6 +11,15 @@ The recommended environment is that the benchmark scripts (Bash) and the LDBC dr
 * Docker 19+
 * enough free space in the directory `${NEO4J_CONTAINER_ROOT}` (its default value is specified in `scripts/vars.sh`)
 
+
+NB!
+Use the same export NEO4J_ENV_VARS=... line every time you start or load Neo4j on this VM (for load-in-one-step.sh, restart.sh and so on). Otherwise GDS will be missing.
+
+- cd ~/IT3915/IT3915---Master-in-Informatics-Preparatory-Project/ldbc_snb_interactive_v2_impls/cypher
+export NEO4J_ENV_VARS='--env NEO4J_AUTH=neo4j/admin --network host'
+scripts/restart.sh
+
+
 ## Configuration
 
 The default environment variables (e.g. Neo4j version, container name, etc.) are stored in `scripts/vars.sh`. Adjust these as you see fit.

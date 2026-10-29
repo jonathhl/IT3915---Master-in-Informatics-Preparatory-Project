@@ -1,0 +1,23 @@
+// Q6. Tag co-occurrence
+/*
+bindings: [ personId: 4398046511333, tagName: "Carl_Gustaf_Emil_Mannerheim" ]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  // friends and friends of friends
+  repeat(both('KNOWS').simplePath()).emit().times(2).
+  dedup().
+  // their posts that have the given tag
+  in('HAS_CREATOR').hasLabel('Post').
+  where(out('HAS_TAG').has('name', tagName)).
+  // count the other tags on those posts
+  out('HAS_TAG').has('name', neq(tagName)).
+  groupCount().
+    by('name').
+  unfold().
+  project('tagName', 'postCount').
+    by(select(keys)).
+    by(select(values)).
+  order().
+    by(select('postCount'), desc).
+    by(select('tagName'), asc).
+  limit(10)

@@ -1,0 +1,33 @@
+// Q12. Expert search
+/*
+bindings: [ personId: 10995116278009, tagClassName: "Monarch" ]
+*/
+// tags of the given tag class or any of its subclasses (Cypher: HAS_TYPE|IS_SUBCLASS_OF*0..),
+// plus a tag with the same name (the "tag.name = $tagClassName" part of the Cypher query)
+def tags = g.V().has('TagClass', 'name', tagClassName).
+             emit().repeat(__.in('IS_SUBCLASS_OF')).
+             in('HAS_TYPE').
+             toSet()
+tags.addAll(g.V().has('Tag', 'name', tagClassName).toList())
+
+g.V().has('Person', 'ldbcId', personId).
+  both('KNOWS').as('friend').
+  in('HAS_CREATOR').hasLabel('Comment').as('comment').
+  out('REPLY_OF').hasLabel('Post').
+  out('HAS_TAG').is(within(tags)).as('tag').
+  select('friend', 'comment', 'tag').
+  // friend -> all (comment, tag) pairs of that friend
+  group().
+    by(select('friend')).
+    by(fold()).
+  unfold().
+  project('personId', 'personFirstName', 'personLastName', 'tagNames', 'replyCount').
+    by(select(keys).values('ldbcId')).
+    by(select(keys).values('firstName')).
+    by(select(keys).values('lastName')).
+    by(select(values).unfold().select('tag').values('name').dedup().fold()).
+    by(select(values).unfold().select('comment').dedup().count()).
+  order().
+    by(select('replyCount'), desc).
+    by(select('personId'), asc).
+  limit(20)

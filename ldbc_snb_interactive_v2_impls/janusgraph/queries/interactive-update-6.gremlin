@@ -1,0 +1,28 @@
+// INS6. Add post
+def author = g.V().has('Person', 'ldbcId', authorPersonId).next()
+def country = g.V().has('Country', 'ldbcId', countryId).next()
+def forum = g.V().has('Forum', 'ldbcId', forumId).next()
+
+def addPost = g.addV('Post').
+  property('ldbcId', postId).
+  property('creationDate', creationDate).
+  property('locationIP', locationIP).
+  property('browserUsed', browserUsed).
+  property('language', language).
+  property('length', length)
+// a post has either content or an imageFile; the empty one is not stored (Cypher stores NULL)
+if (content) {
+    addPost = addPost.property('content', content)
+}
+if (imageFile) {
+    addPost = addPost.property('imageFile', imageFile)
+}
+def post = addPost.next()
+
+g.addE('HAS_CREATOR').from(post).to(author).property('creationDate', creationDate).iterate()
+g.addE('CONTAINER_OF').from(forum).to(post).property('creationDate', creationDate).iterate()
+g.addE('IS_LOCATED_IN').from(post).to(country).property('creationDate', creationDate).iterate()
+tagIds.each { tagId ->
+    def tag = g.V().has('Tag', 'ldbcId', tagId).next()
+    g.addE('HAS_TAG').from(post).to(tag).property('creationDate', creationDate).iterate()
+}

@@ -1,0 +1,20 @@
+// Q2. Recent messages by your friends
+/*
+bindings: [ personId: 10995116278009, maxDate: 1287230400000 ]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  both('KNOWS').as('friend').
+  in('HAS_CREATOR').has('creationDate', lt(maxDate)).
+  order().
+    by('creationDate', desc).
+    by('ldbcId', asc).
+  limit(20).
+  project('personId', 'personFirstName', 'personLastName',
+          'postOrCommentId', 'postOrCommentContent', 'postOrCommentCreationDate').
+    by(select('friend').values('ldbcId')).
+    by(select('friend').values('firstName')).
+    by(select('friend').values('lastName')).
+    by('ldbcId').
+    // a post has either content or an imageFile (like coalesce in Cypher)
+    by(coalesce(values('content'), values('imageFile'))).
+    by('creationDate')

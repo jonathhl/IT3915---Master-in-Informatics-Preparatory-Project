@@ -1,0 +1,4 @@
+// INS8. Add friendship
+def person1 = g.V().has('Person', 'ldbcId', person1Id).next()
+def person2 = g.V().has('Person', 'ldbcId', person2Id).next()
+g.addE('KNOWS').from(person1).to(person2).property('creationDate', creationDate).iterate()

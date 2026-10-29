@@ -1,7 +1,10 @@
 cd "$( cd "$( dirname "${BASH_SOURCE[0]:-${(%):-%x}}" )" >/dev/null 2>&1 && pwd )"
 cd ..
 
-export NEO4J_CONTAINER_NAME=snb-interactive-neo4j
+# The container name and ports can be overridden, so a second Neo4j can run next to another user's on the same VM
+export NEO4J_CONTAINER_NAME=${NEO4J_CONTAINER_NAME:-snb-interactive-neo4j}
+export NEO4J_BOLT_PORT=${NEO4J_BOLT_PORT:-7687}
+export NEO4J_HTTP_PORT=${NEO4J_HTTP_PORT:-7474}
 export NEO4J_CONTAINER_ROOT=`pwd`/scratch
 export NEO4J_DATA_DIR=${NEO4J_CONTAINER_ROOT}/data
 # Adjusted for manually downloading graph-data-science and apoc plugins to avoid auto-downloads from Neo4j's plugin repo

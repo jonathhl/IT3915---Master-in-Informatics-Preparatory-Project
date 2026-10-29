@@ -1,0 +1,15 @@
+// IS3. Friends of a person
+/*
+bindings: [ personId: 10995116277794 ]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  bothE('KNOWS').as('knows').
+  otherV().
+  project('personId', 'firstName', 'lastName', 'friendshipCreationDate').
+    by('ldbcId').
+    by('firstName').
+    by('lastName').
+    by(select('knows').values('creationDate')).
+  order().
+    by(select('friendshipCreationDate'), desc).
+    by(select('personId'), asc)

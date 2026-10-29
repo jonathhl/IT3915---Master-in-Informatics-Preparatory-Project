@@ -1,0 +1,25 @@
+// Q11. Job referral
+/*
+bindings: [
+  personId: 10995116277918,
+  countryName: "Hungary",
+  workFromYear: 2011
+]
+*/
+g.V().has('Person', 'ldbcId', personId).
+  // friends and friends of friends
+  repeat(both('KNOWS').simplePath()).emit().times(2).
+  dedup().as('friend').
+  outE('WORK_AT').has('workFrom', lt(workFromYear)).as('workAt').
+  inV().where(out('IS_LOCATED_IN').has('name', countryName)).as('company').
+  project('personId', 'personFirstName', 'personLastName', 'organizationName', 'organizationWorkFromYear').
+    by(select('friend').values('ldbcId')).
+    by(select('friend').values('firstName')).
+    by(select('friend').values('lastName')).
+    by(select('company').values('name')).
+    by(select('workAt').values('workFrom')).
+  order().
+    by(select('organizationWorkFromYear'), asc).
+    by(select('personId'), asc).
+    by(select('organizationName'), desc).
+  limit(10)

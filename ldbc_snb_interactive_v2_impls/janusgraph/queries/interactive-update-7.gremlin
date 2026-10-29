@@ -1,0 +1,25 @@
+// INS7. Add comment
+def author = g.V().has('Person', 'ldbcId', authorPersonId).next()
+def country = g.V().has('Country', 'ldbcId', countryId).next()
+// a comment replies to either a post or a comment; the driver sets the other id to 0
+// (checking > 0 instead of != -1 also works if a driver version uses -1)
+def parent = replyToCommentId > 0 ?
+    g.V().has('Comment', 'ldbcId', replyToCommentId).next() :
+    g.V().has('Post', 'ldbcId', replyToPostId).next()
+
+def comment = g.addV('Comment').
+  property('ldbcId', commentId).
+  property('creationDate', creationDate).
+  property('locationIP', locationIP).
+  property('browserUsed', browserUsed).
+  property('content', content).
+  property('length', length).
+  next()
+
+g.addE('HAS_CREATOR').from(comment).to(author).property('creationDate', creationDate).iterate()
+g.addE('REPLY_OF').from(comment).to(parent).property('creationDate', creationDate).iterate()
+g.addE('IS_LOCATED_IN').from(comment).to(country).property('creationDate', creationDate).iterate()
+tagIds.each { tagId ->
+    def tag = g.V().has('Tag', 'ldbcId', tagId).next()
+    g.addE('HAS_TAG').from(comment).to(tag).property('creationDate', creationDate).iterate()
+}

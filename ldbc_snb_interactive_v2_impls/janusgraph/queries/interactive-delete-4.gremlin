@@ -1,0 +1,11 @@
+// DEL 4: Remove forum and its content
+// barrier() collects everything first, so no vertex is dropped while the traversal still walks from it.
+g.V().has('Forum', 'ldbcId', forumId).
+  union(
+    // the forum
+    identity(),
+    // its posts and all replies to them
+    out('CONTAINER_OF').emit().repeat(__.in('REPLY_OF'))
+  ).
+  barrier().
+  drop()

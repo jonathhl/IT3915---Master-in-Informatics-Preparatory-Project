@@ -1,0 +1,4 @@
+// INS3. Add like to comment
+def person = g.V().has('Person', 'ldbcId', personId).next()
+def comment = g.V().has('Comment', 'ldbcId', commentId).next()
+g.addE('LIKES').from(person).to(comment).property('creationDate', creationDate).iterate()

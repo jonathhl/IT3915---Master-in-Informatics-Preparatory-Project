@@ -1,0 +1,17 @@
+// DEL 1: Remove person and its personal forums and message (sub)threads
+// drop() also removes all edges of a dropped vertex (like DETACH DELETE).
+// barrier() collects everything first, so no vertex is dropped while the traversal still walks from it.
+g.V().has('Person', 'ldbcId', personId).
+  union(
+    // the person
+    identity(),
+    // DEL 6/7: the person's messages and all replies to them
+    __.in('HAS_CREATOR').emit().repeat(__.in('REPLY_OF')),
+    // DEL 4: the person's album and wall forums, with their posts and all replies
+    __.in('HAS_MODERATOR').
+      has('title', startingWith('Album ').or(startingWith('Wall '))).
+      union(identity(), out('CONTAINER_OF').emit().repeat(__.in('REPLY_OF')))
+  ).
+  dedup().
+  barrier().
+  drop()

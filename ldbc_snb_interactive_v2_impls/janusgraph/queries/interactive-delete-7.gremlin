@@ -1,0 +1,6 @@
+// DEL 7: Remove comment subthread
+// emit() before repeat() includes the comment itself, then all replies are followed recursively
+g.V().has('Comment', 'ldbcId', commentId).
+  emit().repeat(__.in('REPLY_OF')).
+  barrier().
+  drop()

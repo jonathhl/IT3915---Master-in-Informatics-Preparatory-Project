@@ -1,0 +1,5 @@
+// DEL 3: Remove comment like
+g.V().has('Person', 'ldbcId', personId).
+  outE('LIKES').
+  where(inV().has('Comment', 'ldbcId', commentId)).
+  drop()

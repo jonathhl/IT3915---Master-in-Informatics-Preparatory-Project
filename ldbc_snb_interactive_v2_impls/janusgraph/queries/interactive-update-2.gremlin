@@ -1,0 +1,4 @@
+// INS2. Add like to post
+def person = g.V().has('Person', 'ldbcId', personId).next()
+def post = g.V().has('Post', 'ldbcId', postId).next()
+g.addE('LIKES').from(person).to(post).property('creationDate', creationDate).iterate()

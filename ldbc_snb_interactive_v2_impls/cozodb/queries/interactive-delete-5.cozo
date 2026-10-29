@@ -1,0 +1,4 @@
+# DEL5. Remove forum membership
+
+?[forum, person] <- [[$forumId, $personId]]
+:rm forum_hasMember {forum, person}

@@ -1,0 +1,20 @@
+# IS2. Recent messages of a person
+#
+# :params { personId: 10995116277795 }
+
+msg[m] := *message_hasCreator{person: $personId, message: m}
+thread[m, ancestor] := msg[m], ancestor = m
+thread[m, ancestor] := thread[m, c], *comment_replyOf{comment: c, parent: ancestor}
+
+?[messageId, messageContent, messageCreationDate, originalPostId, originalPostAuthorId,
+  originalPostAuthorFirstName, originalPostAuthorLastName] :=
+    msg[messageId],
+    *message{id: messageId, creationDate: messageCreationDate, content, imageFile},
+    messageContent = coalesce(imageFile, content),
+    thread[messageId, originalPostId],
+    *message{id: originalPostId, isPost: true},
+    *message_hasCreator{message: originalPostId, person: originalPostAuthorId},
+    *person{id: originalPostAuthorId, firstName: originalPostAuthorFirstName, lastName: originalPostAuthorLastName}
+
+:order -messageCreationDate, messageId
+:limit 10

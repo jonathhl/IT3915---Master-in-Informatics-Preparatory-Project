@@ -1,0 +1,58 @@
+# DEL4. Remove forum, with its posts and their reply threads
+
+{
+    ?[forum] <- [[$forumId]]
+    :replace _forums {forum}
+}
+{
+    thread[m] := *forum_containerOf{forum: $forumId, post: m}
+    thread[m] := thread[parent], *comment_replyOf{parent, comment: m}
+    ?[id] := thread[id]
+    :replace _msgs {id}
+}
+# Remove the messages in _msgs from every relation that refers to them
+{
+    ?[id] := *_msgs{id}
+    :rm message {id}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_hasCreator {message}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_isLocatedIn {message}
+}
+{
+    ?[message, tag] := *_msgs{id: message}, *message_hasTag{message, tag}
+    :rm message_hasTag {message, tag}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_replyOf {comment}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm forum_containerOf {post}
+}
+{
+    ?[person, message] := *_msgs{id: message}, *person_likes{message, person}
+    :rm person_likes {person, message}
+}
+# Remove the forums in _forums from every relation that refers to them
+{
+    ?[id] := *_forums{forum: id}
+    :rm forum {id}
+}
+{
+    ?[forum, person] := *_forums{forum}, *forum_hasMember{forum, person}
+    :rm forum_hasMember {forum, person}
+}
+{
+    ?[forum] := *_forums{forum}
+    :rm forum_hasModerator {forum}
+}
+{
+    ?[forum, tag] := *_forums{forum}, *forum_hasTag{forum, tag}
+    :rm forum_hasTag {forum, tag}
+}

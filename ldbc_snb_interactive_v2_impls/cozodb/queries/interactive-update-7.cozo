@@ -1,0 +1,25 @@
+# IU7. Add comment, with its creator, country, parent and tags.
+# The comment replies to a post or a comment, and the other id is 0
+
+{
+    ?[id, creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost] :=
+        id = $commentId, creationDate = $creationDate, locationIP = $locationIP, browserUsed = $browserUsed,
+        content = $content, length = $length, language = null, imageFile = null, isPost = false
+    :put message {id => creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost}
+}
+{
+    ?[message, person] <- [[$commentId, $authorPersonId]]
+    :put message_hasCreator {message => person}
+}
+{
+    ?[message, country] <- [[$commentId, $countryId]]
+    :put message_isLocatedIn {message => country}
+}
+{
+    ?[comment, parent] := comment = $commentId, parent = max($replyToPostId, $replyToCommentId)
+    :put comment_replyOf {comment => parent}
+}
+{
+    ?[message, tag] := message = $commentId, tag in $tagIds
+    :put message_hasTag {message, tag}
+}

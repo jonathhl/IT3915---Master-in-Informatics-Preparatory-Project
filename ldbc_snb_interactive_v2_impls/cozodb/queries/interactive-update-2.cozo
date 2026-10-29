@@ -1,0 +1,4 @@
+# IU2. Add like to post
+
+?[person, message, creationDate] <- [[$personId, $postId, $creationDate]]
+:put person_likes {person, message => creationDate}

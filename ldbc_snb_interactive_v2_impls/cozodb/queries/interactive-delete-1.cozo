@@ -1,0 +1,101 @@
+# DEL1. Remove person, with its Album and Wall forums and all message (sub)threads it started or that are in those forums.
+# Like DETACH DELETE in Cypher, every edge of the removed nodes is removed too. The forums and messages
+# are collected first, while the reply edges still exist
+
+{
+    ?[forum] := *forum_hasModerator{person: $personId, forum}, *forum{id: forum, title},
+        starts_with(title, 'Album ') || starts_with(title, 'Wall ')
+    :replace _forums {forum}
+}
+{
+    thread[m] := *message_hasCreator{person: $personId, message: m}
+    thread[m] := *_forums{forum}, *forum_containerOf{forum, post: m}
+    thread[m] := thread[parent], *comment_replyOf{parent, comment: m}
+    ?[id] := thread[id]
+    :replace _msgs {id}
+}
+# Remove the messages in _msgs from every relation that refers to them
+{
+    ?[id] := *_msgs{id}
+    :rm message {id}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_hasCreator {message}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_isLocatedIn {message}
+}
+{
+    ?[message, tag] := *_msgs{id: message}, *message_hasTag{message, tag}
+    :rm message_hasTag {message, tag}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_replyOf {comment}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm forum_containerOf {post}
+}
+{
+    ?[person, message] := *_msgs{id: message}, *person_likes{message, person}
+    :rm person_likes {person, message}
+}
+# Remove the forums in _forums from every relation that refers to them
+{
+    ?[id] := *_forums{forum: id}
+    :rm forum {id}
+}
+{
+    ?[forum, person] := *_forums{forum}, *forum_hasMember{forum, person}
+    :rm forum_hasMember {forum, person}
+}
+{
+    ?[forum] := *_forums{forum}
+    :rm forum_hasModerator {forum}
+}
+{
+    ?[forum, tag] := *_forums{forum}, *forum_hasTag{forum, tag}
+    :rm forum_hasTag {forum, tag}
+}
+# Remove the person and its remaining edges
+{
+    ?[id] <- [[$personId]]
+    :rm person {id}
+}
+{
+    ?[person] <- [[$personId]]
+    :rm person_isLocatedIn {person}
+}
+{
+    ?[person, tag] := person = $personId, *person_hasInterest{person, tag}
+    :rm person_hasInterest {person, tag}
+}
+{
+    ?[person, organisation] := person = $personId, *person_studyAt{person, organisation}
+    :rm person_studyAt {person, organisation}
+}
+{
+    ?[person, organisation] := person = $personId, *person_workAt{person, organisation}
+    :rm person_workAt {person, organisation}
+}
+{
+    ?[person1, person2] := *knows{person1: $personId, person2: friend}, person1 = $personId, person2 = friend
+    ?[person1, person2] := *knows{person1: $personId, person2: friend}, person1 = friend, person2 = $personId
+    :rm knows {person1, person2}
+}
+{
+    ?[person, message] := person = $personId, *person_likes{person, message}
+    :rm person_likes {person, message}
+}
+{
+    ?[forum, person] := person = $personId, *forum_hasMember{person, forum}
+    :rm forum_hasMember {forum, person}
+}
+# Other forums the person moderated stay, without a moderator
+{
+    ?[forum] := *forum_hasModerator{person: $personId, forum}
+    :rm forum_hasModerator {forum}
+}

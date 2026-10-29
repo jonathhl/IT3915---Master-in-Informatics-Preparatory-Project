@@ -1,0 +1,7 @@
+# IS4. Content of a message
+#
+# :params { messageId: 206158431836 }
+
+?[messageCreationDate, messageContent] :=
+    *message{id: $messageId, creationDate: messageCreationDate, content, imageFile},
+    messageContent = coalesce(content, imageFile)

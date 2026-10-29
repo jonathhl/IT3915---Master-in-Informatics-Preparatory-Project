@@ -1,0 +1,37 @@
+# DEL6. Remove post thread: the post and all comments replying to it, directly or indirectly
+
+{
+    thread[m] := m = $postId
+    thread[m] := thread[parent], *comment_replyOf{parent, comment: m}
+    ?[id] := thread[id]
+    :replace _msgs {id}
+}
+# Remove the messages in _msgs from every relation that refers to them
+{
+    ?[id] := *_msgs{id}
+    :rm message {id}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_hasCreator {message}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_isLocatedIn {message}
+}
+{
+    ?[message, tag] := *_msgs{id: message}, *message_hasTag{message, tag}
+    :rm message_hasTag {message, tag}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_replyOf {comment}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm forum_containerOf {post}
+}
+{
+    ?[person, message] := *_msgs{id: message}, *person_likes{message, person}
+    :rm person_likes {person, message}
+}

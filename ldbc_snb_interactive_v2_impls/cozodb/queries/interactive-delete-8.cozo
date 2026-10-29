@@ -1,0 +1,4 @@
+# DEL8. Remove friendship, in both directions
+
+?[person1, person2] <- [[$person1Id, $person2Id], [$person2Id, $person1Id]]
+:rm knows {person1, person2}

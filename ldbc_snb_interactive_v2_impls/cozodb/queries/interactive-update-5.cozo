@@ -1,0 +1,4 @@
+# IU5. Add forum membership
+
+?[forum, person, creationDate] <- [[$forumId, $personId, $creationDate]]
+:put forum_hasMember {forum, person => creationDate}

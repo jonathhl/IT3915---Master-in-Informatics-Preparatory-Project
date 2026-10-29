@@ -1,0 +1,7 @@
+# IS5. Creator of a message
+#
+# :params { messageId: 206158431836 }
+
+?[personId, firstName, lastName] :=
+    *message_hasCreator{message: $messageId, person: personId},
+    *person{id: personId, firstName, lastName}

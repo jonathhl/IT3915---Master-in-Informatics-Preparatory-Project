@@ -1,0 +1,4 @@
+# DEL2. Remove post like
+
+?[person, message] <- [[$personId, $postId]]
+:rm person_likes {person, message}

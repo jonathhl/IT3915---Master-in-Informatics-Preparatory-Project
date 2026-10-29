@@ -1,0 +1,4 @@
+# IU3. Add like to comment
+
+?[person, message, creationDate] <- [[$personId, $commentId, $creationDate]]
+:put person_likes {person, message => creationDate}

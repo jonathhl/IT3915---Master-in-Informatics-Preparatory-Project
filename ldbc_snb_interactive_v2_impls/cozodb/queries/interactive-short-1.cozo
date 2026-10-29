@@ -1,0 +1,7 @@
+# IS1. Profile of a person
+#
+# :params { personId: 10995116277794 }
+
+?[firstName, lastName, birthday, locationIp, browserUsed, cityId, gender, creationDate] :=
+    *person{id: $personId, firstName, lastName, birthday, locationIP: locationIp, browserUsed, gender, creationDate},
+    *person_isLocatedIn{person: $personId, city: cityId}

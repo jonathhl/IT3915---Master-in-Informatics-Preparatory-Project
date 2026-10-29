@@ -11,7 +11,7 @@ CREATE QUERY interactive_delete_1(VERTEX<Person> personId) FOR GRAPH ldbc_snb_ti
 
     ForumPosts = SELECT m FROM PersonalForums:f -(CONTAINER_OF>:e)- Post:m;
 
-    Thread (Post|Comment) = Posts UNION Comments UNION ForumPosts;
+    Thread (ANY) = Posts UNION Comments UNION ForumPosts;
     Replies = SELECT m FROM Thread:parent -(REPLY_OF_REVERSE>*1..)- Comment:m;
     Thread  = Thread UNION Replies;
 

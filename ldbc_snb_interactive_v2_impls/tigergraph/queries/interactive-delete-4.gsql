@@ -5,7 +5,7 @@ CREATE QUERY interactive_delete_4(VERTEX<Forum> forumId) FOR GRAPH ldbc_snb_tige
     Posts   = SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Post:m;
     Replies = SELECT m FROM Posts:parent -(REPLY_OF_REVERSE>*1..)- Comment:m;
 
-    Thread (Post|Comment) = Posts UNION Replies;
+    Thread (ANY) = Posts UNION Replies;
 
     // DEL 4: Remove forum and its content (deleting a vertex also deletes its edges)
     DELETE m FROM Thread:m;

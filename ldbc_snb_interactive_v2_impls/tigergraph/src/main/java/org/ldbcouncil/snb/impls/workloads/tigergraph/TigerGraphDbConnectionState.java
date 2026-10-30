@@ -15,8 +15,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Runs installed GSQL queries through the TigerGraph REST API (GET /restpp/query/{graph}/{query}).
@@ -30,8 +35,9 @@ public class TigerGraphDbConnectionState<TDbQueryStore extends QueryStore> exten
     protected final String queryEndpoint;
     protected final String authorization;
     protected final TigerGraphConverter converter = new TigerGraphConverter();
+    protected final Map<String, Set<String>> vertexParameters;
 
-    public TigerGraphDbConnectionState( Map<String, String> properties, TDbQueryStore store ) {
+    public TigerGraphDbConnectionState( Map<String, String> properties, TDbQueryStore store ) throws DbException {
         super(properties, store);
 
         String endpoint = properties.get( "endpoint" );
@@ -62,15 +68,131 @@ public class TigerGraphDbConnectionState<TDbQueryStore extends QueryStore> exten
         }
 
         client = HttpClient.newHttpClient();
+        vertexParameters = loadVertexParameters( URI.create( endpoint + "/restpp/endpoints/" + graph + "?dynamic=true" ) );
+    }
+
+    /**
+     * Reads the VERTEX parameters of every installed query from the endpoint list of RESTPP.
+     */
+    @SuppressWarnings( "unchecked" )
+    private Map<String, Set<String>> loadVertexParameters( URI uri ) throws DbException
+    {
+        final Map<String, Object> endpoints = MAPPER.convertValue( send( uri, HttpRequest.newBuilder( uri ).GET() ).get( "body" ), JSON_OBJECT );
+        final Map<String, Set<String>> result = new HashMap<>();
+        for ( Map.Entry<String, Object> endpoint : endpoints.entrySet() )
+        {
+            final String key = endpoint.getKey();
+            if ( !key.contains( "/query/" ) || !(endpoint.getValue() instanceof Map) )
+            {
+                continue;
+            }
+            final String queryName = key.substring( key.lastIndexOf( '/' ) + 1 );
+            final Object parameters = ((Map<String, Object>) endpoint.getValue()).get( "parameters" );
+            if ( !(parameters instanceof Map) )
+            {
+                continue;
+            }
+            final Set<String> names = result.computeIfAbsent( queryName, name -> new HashSet<>() );
+            for ( Map.Entry<String, Object> parameter : ((Map<String, Object>) parameters).entrySet() )
+            {
+                if ( parameter.getValue() instanceof Map
+                     && "true".equals( String.valueOf( ((Map<String, Object>) parameter.getValue()).get( "is_id" ) ) ) )
+                {
+                    names.add( parameter.getKey() );
+                }
+            }
+        }
+        return result;
     }
 
     /**
      * Runs an installed query and returns its printed output as rows.
+     * The parameters are sent in the query string, or as JSON when a list is empty, which a query string can't express.
      */
     public List<Map<String, Object>> runQuery( String queryName, Map<String, Object> parameters ) throws DbException
     {
-        final URI uri = URI.create( queryEndpoint + queryName + converter.toQueryString( parameters ) );
-        final HttpRequest.Builder request = HttpRequest.newBuilder( uri ).GET();
+        final boolean hasEmptyCollection = parameters.values().stream()
+                .anyMatch( value -> value instanceof Collection && ((Collection<?>) value).isEmpty() );
+
+        final URI uri;
+        final HttpRequest.Builder request;
+        if ( hasEmptyCollection )
+        {
+            uri = URI.create( queryEndpoint + queryName );
+            request = HttpRequest.newBuilder( uri )
+                    .header( "Content-Type", "application/json" )
+                    .POST( HttpRequest.BodyPublishers.ofString( toJsonBody( queryName, parameters ), StandardCharsets.UTF_8 ) );
+        }
+        else
+        {
+            uri = URI.create( queryEndpoint + queryName + converter.toQueryString( parameters ) );
+            request = HttpRequest.newBuilder( uri ).GET();
+        }
+
+        final Map<String, Object> response = send( uri, request );
+        final int statusCode = (Integer) response.get( "statusCode" );
+        final Object body = response.get( "body" );
+        if ( !(body instanceof Map) )
+        {
+            throw new DbException( "Query " + queryName + " returned HTTP " + statusCode + " without a JSON object: " + body );
+        }
+        @SuppressWarnings( "unchecked" )
+        final Map<String, Object> json = (Map<String, Object>) body;
+
+        final Object message = json.get( "message" );
+        if ( message instanceof String && ((String) message).startsWith( "Failed to convert user vertex id" ) )
+        {
+            return new ArrayList<>();
+        }
+
+        if ( Boolean.TRUE.equals( json.get( "error" ) ) || statusCode >= 400 )
+        {
+            throw new DbException( "Query " + queryName + " failed (HTTP " + statusCode + "): " + json.get( "message" ) );
+        }
+
+        final List<Map<String, Object>> rows = toRows( json.get( "results" ) );
+        if ( isPrintResults() )
+        {
+            System.out.println( rows );
+        }
+        return rows;
+    }
+
+    private String toJsonBody( String queryName, Map<String, Object> parameters ) throws DbException
+    {
+        final Set<String> vertices = vertexParameters.getOrDefault( queryName, Set.of() );
+        final Map<String, Object> body = new LinkedHashMap<>();
+        for ( Map.Entry<String, Object> parameter : parameters.entrySet() )
+        {
+            final Object value = parameter.getValue();
+            if ( value == null )
+            {
+                body.put( parameter.getKey(), "" );
+            }
+            else if ( vertices.contains( parameter.getKey() ) )
+            {
+                body.put( parameter.getKey(), Map.of( "id", String.valueOf( value ) ) );
+            }
+            else
+            {
+                body.put( parameter.getKey(), value );
+            }
+        }
+        try
+        {
+            return MAPPER.writeValueAsString( body );
+        }
+        catch ( IOException e )
+        {
+            throw new DbException( "Could not serialize the parameters of " + queryName, e );
+        }
+    }
+
+    /**
+     * Sends a request and returns its status code ("statusCode") and parsed JSON body ("body").
+     */
+    private Map<String, Object> send( URI uri, HttpRequest.Builder request ) throws DbException
+    {
         if ( authorization != null )
         {
             request.header( "Authorization", authorization );
@@ -91,33 +213,20 @@ public class TigerGraphDbConnectionState<TDbQueryStore extends QueryStore> exten
             throw new DbException( e );
         }
 
-        final Map<String, Object> json;
+        final Object body;
         try
         {
-            json = MAPPER.readValue( response.body(), JSON_OBJECT );
+            body = MAPPER.readValue( response.body(), Object.class );
         }
         catch ( IOException e )
         {
-            throw new DbException( "Query " + queryName + " returned HTTP " + response.statusCode() + " without JSON: " + response.body(), e );
+            throw new DbException( "Request to " + uri + " returned HTTP " + response.statusCode() + " without JSON: " + response.body(), e );
         }
 
-        final Object message = json.get( "message" );
-        if ( message instanceof String && ((String) message).startsWith( "Failed to convert user vertex id" ) )
-        {
-            return new ArrayList<>();
-        }
-
-        if ( Boolean.TRUE.equals( json.get( "error" ) ) || response.statusCode() >= 400 )
-        {
-            throw new DbException( "Query " + queryName + " failed (HTTP " + response.statusCode() + "): " + json.get( "message" ) );
-        }
-
-        final List<Map<String, Object>> rows = toRows( json.get( "results" ) );
-        if ( isPrintResults() )
-        {
-            System.out.println( rows );
-        }
-        return rows;
+        final Map<String, Object> result = new HashMap<>();
+        result.put( "statusCode", response.statusCode() );
+        result.put( "body", body );
+        return result;
     }
 
     /**

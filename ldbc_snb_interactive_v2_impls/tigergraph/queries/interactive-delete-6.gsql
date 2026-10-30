@@ -1,11 +1,8 @@
 CREATE QUERY interactive_delete_6(VERTEX<Post> postId) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
-    Thread (Post|Comment) = {postId};
+    Start   = {postId};
+    Replies = SELECT m FROM Start:parent -(REPLY_OF_REVERSE>*1..)- Comment:m;
 
-    Frontier = SELECT m FROM Thread:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
-    WHILE Frontier.size() > 0 DO
-        Thread   = Thread UNION Frontier;
-        Frontier = SELECT m FROM Frontier:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
-    END;
+    Thread (ANY) = Start UNION Replies;
 
     // DEL 6: Remove post thread (deleting a vertex also deletes its edges)
     DELETE m FROM Thread:m;

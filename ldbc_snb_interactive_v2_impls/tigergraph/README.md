@@ -96,3 +96,17 @@ driver/benchmark.sh
 ## Predefined scripts (optional)
 
 The previously mentioned steps guide you through generating the data, building the database and running the benchmark from scratch with your preferred configurations. If you want to just run a single predefined script, then first run `setup-ldbc-native.sh`, then generate the data with `scripts/generate-all.sh` (see `setup-ldbc-native-commands.txt`), and finally run `setup-tigergraph-gsql-native.sh`. The latter builds the connector, loads the data, smoke-tests the REST endpoint and takes a backup. Its scale factor (SF) is set at the top of the script and defaults to 3, matching `setup-neo4j-cypher-native.sh`, so the two systems are benchmarked on the same data set.
+
+## Notes
+
+Occasionally, `driver/validate.sh` and `driver/benchmark.sh` fail because of operations timing out. This is likely because TigerGraph has a standard timeout-value of 16 seconds, and interactive complex query 14 often uses more than 16 seconds. A workaround for this error is to use these commands:
+
+```bash
+. scripts/vars.sh
+tg_gadmin config set RESTPP.Factory.DefaultQueryTimeoutSec 60
+tg_gadmin config apply -y
+tg_gadmin restart restpp -y
+tg_gadmin config get RESTPP.Factory.DefaultQueryTimeoutSec
+```
+
+This will set the timeout to 60 seconds, which we experienced as being a "sweet spot" during testing. Alternatively, `setup-tigergraph-gsql-native.sh` can be updated to include this change. We did not implement this as a permanent fix because of reservations for "band-aid" fixes.

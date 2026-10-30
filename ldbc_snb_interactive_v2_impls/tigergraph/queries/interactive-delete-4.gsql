@@ -2,14 +2,10 @@ CREATE QUERY interactive_delete_4(VERTEX<Forum> forumId) FOR GRAPH ldbc_snb_tige
 
     Fora = {forumId};
 
-    Posts = SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Post:m;
+    Posts   = SELECT m FROM Fora:f -(CONTAINER_OF>:e)- Post:m;
+    Replies = SELECT m FROM Posts:parent -(REPLY_OF_REVERSE>*1..)- Comment:m;
 
-    Thread (Post|Comment) = Posts;
-    Frontier = SELECT m FROM Posts:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
-    WHILE Frontier.size() > 0 DO
-        Thread   = Thread UNION Frontier;
-        Frontier = SELECT m FROM Frontier:parent -(REPLY_OF_REVERSE>:e)- Comment:m;
-    END;
+    Thread (ANY) = Posts UNION Replies;
 
     // DEL 4: Remove forum and its content (deleting a vertex also deletes its edges)
     DELETE m FROM Thread:m;

@@ -14,7 +14,7 @@ set -eu
 
 # ---- Adjust these two if your setup differs ----
 REPO_ROOT="$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project"
-SF=3
+SF=10
 # -------------------------------------------------
 
 LOCAL_OPT="$HOME/.local/opt"

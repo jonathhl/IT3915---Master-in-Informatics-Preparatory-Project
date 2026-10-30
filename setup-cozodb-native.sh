@@ -13,7 +13,7 @@ set -eu
 
 # ---- Adjust these two if your setup differs ----
 REPO_ROOT="$HOME/IT3915/IT3915---Master-in-Informatics-Preparatory-Project"
-SF=3
+SF=10
 # -------------------------------------------------
 
 LOCAL_OPT="$HOME/.local/opt"
@@ -119,7 +119,7 @@ COZO_URL="http://localhost:${COZODB_PORT}/text-query"
 
 echo "Person and message counts, from the host over ${COZO_URL}:"
 if ! curl --silent --show-error --fail -H 'Content-Type: application/json' \
-    -d '{"script": "p[count(id)] := *person{id}\nm[count(id)] := *message{id}\n?[persons, messages] := p[persons], m[messages]"}' \
+      -d '{"script": "p[count(id)] := *person{id}\npo[count(id)] := *post{id}\nc[count(id)] := *comment{id}\n?[persons, posts, comments] := p[persons], po[posts], c[comments]", "params": {}}' \
     "${COZO_URL}"; then
   echo
   echo "ERROR: the HTTP call from the host failed, so the driver will fail the same way."

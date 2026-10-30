@@ -10,4 +10,4 @@ cd ..
 
 (cd .. && mvn clean package -DskipTests -Pcozodb)
 
-docker build --build-arg COZO_VERSION=${COZODB_VERSION} -t ${COZODB_IMAGE} scripts/
+docker build --network=host --build-arg COZO_VERSION=${COZODB_VERSION} -t ${COZODB_IMAGE} scripts/

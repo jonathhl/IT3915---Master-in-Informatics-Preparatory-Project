@@ -2,15 +2,15 @@
 # An empty content or imageFile is stored as null, as in the Cypher implementation
 
 {
-    ?[id, creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost] :=
+    ?[id, creationDate, locationIP, browserUsed, language, content, length, imageFile] :=
         id = $postId, creationDate = $creationDate, locationIP = $locationIP, browserUsed = $browserUsed,
-        content = if($content == '', null, $content), length = $length, language = $language,
-        imageFile = if($imageFile == '', null, $imageFile), isPost = true
-    :put message {id => creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost}
+        language = $language, content = if($content == '', null, $content), length = $length,
+        imageFile = if($imageFile == '', null, $imageFile)
+    :put post {id => creationDate, locationIP, browserUsed, language, content, length, imageFile}
 }
 {
-    ?[message, person] <- [[$postId, $authorPersonId]]
-    :put message_hasCreator {message => person}
+    ?[post, person] <- [[$postId, $authorPersonId]]
+    :put post_hasCreator {post => person}
 }
 {
     ?[post, forum] <- [[$postId, $forumId]]

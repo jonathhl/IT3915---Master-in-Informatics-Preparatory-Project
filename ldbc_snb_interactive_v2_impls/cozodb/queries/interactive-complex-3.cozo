@@ -13,9 +13,11 @@ friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
 foreign[f] := friend[f], *person_isLocatedIn{person: f, city}, *place_isPartOf{place: city, parent: country},
     not countryX[country], not countryY[country]
 
-message[f, m, c] := foreign[f], *message_hasCreator{person: f, message: m},
-    *message{id: m, creationDate}, creationDate >= $startDate, creationDate < $endDate,
-    *message_isLocatedIn{message: m, country: c}
+created[f, m] := foreign[f], *post_hasCreator{person: f, post: m},
+    *post{id: m, creationDate}, creationDate >= $startDate, creationDate < $endDate
+created[f, m] := foreign[f], *comment_hasCreator{person: f, comment: m},
+    *comment{id: m, creationDate}, creationDate >= $startDate, creationDate < $endDate
+message[f, m, c] := created[f, m], *message_isLocatedIn{message: m, country: c}
 messageX[f, m] := message[f, m, c], countryX[c]
 messageY[f, m] := message[f, m, c], countryY[c]
 countX[f, count(m)] := messageX[f, m]

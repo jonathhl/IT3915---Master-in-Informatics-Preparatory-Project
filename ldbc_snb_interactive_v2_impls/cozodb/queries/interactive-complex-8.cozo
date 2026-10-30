@@ -2,11 +2,14 @@
 #
 # :params { personId: 143 }
 
+own[m] := *post_hasCreator{person: $personId, post: m}
+own[m] := *comment_hasCreator{person: $personId, comment: m}
+
 ?[personId, personFirstName, personLastName, commentCreationDate, commentId, commentContent] :=
-    *message_hasCreator{person: $personId, message: m},
+    own[m],
     *comment_replyOf{parent: m, comment: commentId},
-    *message{id: commentId, creationDate: commentCreationDate, content: commentContent},
-    *message_hasCreator{message: commentId, person: personId},
+    *comment{id: commentId, creationDate: commentCreationDate, content: commentContent},
+    *comment_hasCreator{comment: commentId, person: personId},
     *person{id: personId, firstName: personFirstName, lastName: personLastName}
 
 :order -commentCreationDate, commentId

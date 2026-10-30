@@ -1,5 +1,4 @@
 # Node relations. Ids and dates (epoch milliseconds) are Int.
-# Posts and comments share one message relation, as message ids are unique across both (like the Message label in Cypher)
 
 {:create place {id: Int => name: String, url: String, type: String}}
 {:create organisation {id: Int => type: String, name: String, url: String}}
@@ -22,16 +21,25 @@
 
 {:create forum {id: Int => title: String, creationDate: Int}}
 
-# content is null for posts that only have an image, language and imageFile are null for comments
-{:create message {
+# content is null for posts that only have an image
+{:create post {
     id: Int
     =>
     creationDate: Int,
     locationIP: String,
     browserUsed: String,
+    language: String?,
     content: String?,
     length: Int,
-    language: String?,
-    imageFile: String?,
-    isPost: Bool
+    imageFile: String?
+}}
+
+{:create comment {
+    id: Int
+    =>
+    creationDate: Int,
+    locationIP: String,
+    browserUsed: String,
+    content: String,
+    length: Int
 }}

@@ -1,9 +1,6 @@
 # dynamic/Comment: creationDate|id|locationIP|browserUsed|content|length
 csv[creationDate, id, locationIP, browserUsed, content, length] <~
     CsvReader(url: '__FILE__', types: ['Int', 'Int', 'String', 'String', 'String', 'Int'], has_headers: false, delimiter: '|')
-?[id, creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost] :=
-    csv[creationDate, id, locationIP, browserUsed, content, length],
-    language = null,
-    imageFile = null,
-    isPost = false
-:put message {id => creationDate, locationIP, browserUsed, content, length, language, imageFile, isPost}
+?[id, creationDate, locationIP, browserUsed, content, length] :=
+    csv[creationDate, id, locationIP, browserUsed, content, length]
+:put comment {id => creationDate, locationIP, browserUsed, content, length}

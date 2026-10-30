@@ -8,8 +8,8 @@ validTag[t] := tagClass[tc], *tag_hasType{tagclass: tc, tag: t}
 validTag[t] := *tag{id: t, name: $tagClassName}
 
 friend[f] := *knows{person1: $personId, person2: f}
-reply[f, c, t] := friend[f], *message_hasCreator{person: f, message: c},
-    *comment_replyOf{comment: c, parent: p}, *message{id: p, isPost: true},
+reply[f, c, t] := friend[f], *comment_hasCreator{person: f, comment: c},
+    *comment_replyOf{comment: c, parent: p}, *post{id: p},
     *message_hasTag{message: p, tag: t}, validTag[t]
 
 replyComment[f, c] := reply[f, c, t]

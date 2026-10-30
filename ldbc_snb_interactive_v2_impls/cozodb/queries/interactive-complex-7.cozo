@@ -2,8 +2,9 @@
 #
 # :params { personId: 4398046511268 }
 
-like[liker, m, likeTime] := *message_hasCreator{person: $personId, message: m},
-    *person_likes{message: m, person: liker, creationDate: likeTime}
+own[m] := *post_hasCreator{person: $personId, post: m}
+own[m] := *comment_hasCreator{person: $personId, comment: m}
+like[liker, m, likeTime] := own[m], *person_likes{message: m, person: liker, creationDate: likeTime}
 latestTime[liker, max(likeTime)] := like[liker, m, likeTime]
 latestLike[liker, min(m), likeTime] := latestTime[liker, likeTime], like[liker, m, likeTime]
 
@@ -11,12 +12,17 @@ isFriend[liker] := latestLike[liker, m, t], *knows{person1: $personId, person2: 
 newness[liker, isNew] := latestLike[liker, m, t], isFriend[liker], isNew = false
 newness[liker, isNew] := latestLike[liker, m, t], not isFriend[liker], isNew = true
 
+message[m, messageContent, messageCreationDate] := latestLike[liker, m, t],
+    *post{id: m, content, imageFile, creationDate: messageCreationDate},
+    messageContent = coalesce(content, imageFile)
+message[m, messageContent, messageCreationDate] := latestLike[liker, m, t],
+    *comment{id: m, content: messageContent, creationDate: messageCreationDate}
+
 ?[personId, personFirstName, personLastName, likeCreationDate, messageId, messageContent, minutesLatency, isNew] :=
     latestLike[personId, messageId, likeCreationDate],
     newness[personId, isNew],
     *person{id: personId, firstName: personFirstName, lastName: personLastName},
-    *message{id: messageId, content, imageFile, creationDate: messageCreationDate},
-    messageContent = coalesce(content, imageFile),
+    message[messageId, messageContent, messageCreationDate],
     minutesLatency = to_int(floor(floor((likeCreationDate - messageCreationDate) / 1000.0) / 60.0))
 
 :order -likeCreationDate, personId

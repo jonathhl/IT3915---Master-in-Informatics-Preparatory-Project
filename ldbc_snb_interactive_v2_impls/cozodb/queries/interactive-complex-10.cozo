@@ -12,7 +12,7 @@ cand[f] := fof[f], *person{id: f, birthday},
     nextMonth = ($month % 12) + 1,
     (month == $month && day >= 21) || (month == nextMonth && day < 22)
 
-post[f, p] := cand[f], *message_hasCreator{person: f, message: p}, *message{id: p, isPost: true}
+post[f, p] := cand[f], *post_hasCreator{person: f, post: p}
 interest[t] := *person_hasInterest{person: $personId, tag: t}
 commonPost[f, p] := post[f, p], *message_hasTag{message: p, tag: t}, interest[t]
 

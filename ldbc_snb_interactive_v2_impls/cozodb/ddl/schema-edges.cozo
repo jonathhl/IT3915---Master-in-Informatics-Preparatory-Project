@@ -1,5 +1,5 @@
 # Edge relations, one per edge type. Edges that every source node has exactly once
-# (e.g. a message's creator) are keyed by the source only, others by both endpoints.
+# (e.g. a post's creator) are keyed by the source only, others by both endpoints.
 # Lookups in the reverse direction go through the indices in indices.cozo.
 
 # Static
@@ -22,8 +22,9 @@
 {:create forum_hasTag {forum: Int, tag: Int}}
 {:create forum_containerOf {post: Int => forum: Int}}
 
-# Message (post or comment). parent in comment_replyOf is a post or a comment
-{:create message_hasCreator {message: Int => person: Int}}
+# Post and comment
+{:create post_hasCreator {post: Int => person: Int}}
+{:create comment_hasCreator {comment: Int => person: Int}}
 {:create message_hasTag {message: Int, tag: Int}}
 {:create message_isLocatedIn {message: Int => country: Int}}
 {:create comment_replyOf {comment: Int => parent: Int}}

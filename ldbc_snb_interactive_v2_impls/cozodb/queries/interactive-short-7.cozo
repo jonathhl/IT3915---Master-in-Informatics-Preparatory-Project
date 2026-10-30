@@ -2,8 +2,9 @@
 #
 # :params { messageId: 206158432794 }
 
-author[a] := *message_hasCreator{message: $messageId, person: a}
-reply[c, p] := *comment_replyOf{parent: $messageId, comment: c}, *message_hasCreator{message: c, person: p}
+author[a] := *post_hasCreator{post: $messageId, person: a}
+author[a] := *comment_hasCreator{comment: $messageId, person: a}
+reply[c, p] := *comment_replyOf{parent: $messageId, comment: c}, *comment_hasCreator{comment: c, person: p}
 
 knowsAuthor[p] := reply[c, p], author[a], *knows{person1: a, person2: p}
 knowsFlag[p, flag] := reply[c, p], knowsAuthor[p], flag = true
@@ -12,7 +13,7 @@ knowsFlag[p, flag] := reply[c, p], not knowsAuthor[p], flag = false
 ?[commentId, commentContent, commentCreationDate, replyAuthorId, replyAuthorFirstName, replyAuthorLastName,
   isReplyAuthorKnowsOriginalMessageAuthor] :=
     reply[commentId, replyAuthorId],
-    *message{id: commentId, content: commentContent, creationDate: commentCreationDate},
+    *comment{id: commentId, content: commentContent, creationDate: commentCreationDate},
     *person{id: replyAuthorId, firstName: replyAuthorFirstName, lastName: replyAuthorLastName},
     knowsFlag[replyAuthorId, isReplyAuthorKnowsOriginalMessageAuthor]
 

@@ -3,8 +3,8 @@
 # :params { personId: 6597069766734, countryXName: "Angola", countryYName: "Colombia",
 #           startDate: 1275393600000, endDate: 1277812800000 }
 
-countryX[c] := *place{id: c, name: $countryXName, type: 'Country'}
-countryY[c] := *place{id: c, name: $countryYName, type: 'Country'}
+countryX[c] := *place{id: c, name: $countryXName}, *place{id: c, type: 'Country'}
+countryY[c] := *place{id: c, name: $countryYName}, *place{id: c, type: 'Country'}
 
 hop1[f] := *knows{person1: $personId, person2: f}
 friend[f] := hop1[f]

@@ -7,7 +7,7 @@ friend[f] := hop1[f]
 friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
 
 ?[personId, personFirstName, personLastName, organizationName, organizationWorkFromYear] :=
-    *place{id: country, name: $countryName, type: 'Country'},
+    *place{id: country, name: $countryName}, *place{id: country, type: 'Country'},
     friend[personId],
     *person_workAt{person: personId, organisation: company, workFrom: organizationWorkFromYear},
     organizationWorkFromYear < $workFromYear,

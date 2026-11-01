@@ -9,7 +9,7 @@ validTag[t] := *tag{id: t, name: $tagClassName}
 
 friend[f] := *knows{person1: $personId, person2: f}
 reply[f, c, t] := friend[f], *comment_hasCreator{person: f, comment: c},
-    *comment_replyOf{comment: c, parent: p}, *post{id: p},
+    *comment_replyOf{comment: c, parent: p}, *post_hasCreator{post: p},
     *message_hasTag{message: p, tag: t}, validTag[t]
 
 replyComment[f, c] := reply[f, c, t]

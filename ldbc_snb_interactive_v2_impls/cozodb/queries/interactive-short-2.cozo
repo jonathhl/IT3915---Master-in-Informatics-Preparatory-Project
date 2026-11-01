@@ -2,23 +2,31 @@
 #
 # :params { personId: 10995116277795 }
 
-msg[m, messageCreationDate, messageContent] :=
-    *post_hasCreator{person: $personId, post: m},
-    *post{id: m, creationDate: messageCreationDate, content, imageFile},
-    messageContent = coalesce(imageFile, content)
-msg[m, messageCreationDate, messageContent] :=
-    *comment_hasCreator{person: $personId, comment: m},
-    *comment{id: m, creationDate: messageCreationDate, content: messageContent}
+{
+    ?[messageCreationDate, messageId] :=
+        *post_hasCreator{person: $personId, post: messageId, creationDate: messageCreationDate}
+    ?[messageCreationDate, messageId] :=
+        *comment_hasCreator{person: $personId, comment: messageId, creationDate: messageCreationDate}
 
-thread[m, ancestor] := msg[m, d, c], ancestor = m
-thread[m, ancestor] := thread[m, c], *comment_replyOf{comment: c, parent: ancestor}
+    :order -messageCreationDate, messageId
+    :limit 10
+    :replace _recent {messageCreationDate, messageId}
+}
+{
+    body[m, messageContent] := *_recent{messageId: m}, *post{id: m, content, imageFile},
+        messageContent = coalesce(imageFile, content)
+    body[m, messageContent] := *_recent{messageId: m}, *comment{id: m, content: messageContent}
 
-?[messageId, messageContent, messageCreationDate, originalPostId, originalPostAuthorId,
-  originalPostAuthorFirstName, originalPostAuthorLastName] :=
-    msg[messageId, messageCreationDate, messageContent],
-    thread[messageId, originalPostId],
-    *post_hasCreator{post: originalPostId, person: originalPostAuthorId},
-    *person{id: originalPostAuthorId, firstName: originalPostAuthorFirstName, lastName: originalPostAuthorLastName}
+    thread[m, ancestor] := *_recent{messageId: m}, ancestor = m
+    thread[m, ancestor] := thread[m, c], *comment_replyOf{comment: c, parent: ancestor}
 
-:order -messageCreationDate, messageId
-:limit 10
+    ?[messageId, messageContent, messageCreationDate, originalPostId, originalPostAuthorId,
+      originalPostAuthorFirstName, originalPostAuthorLastName] :=
+        *_recent{messageCreationDate, messageId},
+        body[messageId, messageContent],
+        thread[messageId, originalPostId],
+        *post_hasCreator{post: originalPostId, person: originalPostAuthorId},
+        *person{id: originalPostAuthorId, firstName: originalPostAuthorFirstName, lastName: originalPostAuthorLastName}
+
+    :order -messageCreationDate, messageId
+}

@@ -9,8 +9,8 @@
     :put post {id => creationDate, locationIP, browserUsed, language, content, length, imageFile}
 }
 {
-    ?[post, person] <- [[$postId, $authorPersonId]]
-    :put post_hasCreator {post => person}
+    ?[post, person, creationDate] <- [[$postId, $authorPersonId, $creationDate]]
+    :put post_hasCreator {post => person, creationDate}
 }
 {
     ?[post, forum] <- [[$postId, $forumId]]

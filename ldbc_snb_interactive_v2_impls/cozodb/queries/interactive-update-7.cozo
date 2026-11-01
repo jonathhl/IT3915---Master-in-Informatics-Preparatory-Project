@@ -7,8 +7,8 @@
     :put comment {id => creationDate, locationIP, browserUsed, content, length}
 }
 {
-    ?[comment, person] <- [[$commentId, $authorPersonId]]
-    :put comment_hasCreator {comment => person}
+    ?[comment, person, creationDate] <- [[$commentId, $authorPersonId, $creationDate]]
+    :put comment_hasCreator {comment => person, creationDate}
 }
 {
     ?[message, country] <- [[$commentId, $countryId]]

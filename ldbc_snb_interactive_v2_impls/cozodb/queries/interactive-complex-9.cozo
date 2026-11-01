@@ -9,13 +9,11 @@
 
     ?[messageCreationDate, messageId, personId] :=
         friend[personId],
-        *post_hasCreator{person: personId, post: messageId},
-        *post{id: messageId, creationDate: messageCreationDate},
+        *post_hasCreator{person: personId, post: messageId, creationDate: messageCreationDate},
         messageCreationDate < $maxDate
     ?[messageCreationDate, messageId, personId] :=
         friend[personId],
-        *comment_hasCreator{person: personId, comment: messageId},
-        *comment{id: messageId, creationDate: messageCreationDate},
+        *comment_hasCreator{person: personId, comment: messageId, creationDate: messageCreationDate},
         messageCreationDate < $maxDate
 
     :order -messageCreationDate, messageId

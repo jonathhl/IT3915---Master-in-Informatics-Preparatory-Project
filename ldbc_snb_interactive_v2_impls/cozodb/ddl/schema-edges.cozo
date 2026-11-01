@@ -23,8 +23,8 @@
 {:create forum_containerOf {post: Int => forum: Int}}
 
 # Post and comment
-{:create post_hasCreator {post: Int => person: Int}}
-{:create comment_hasCreator {comment: Int => person: Int}}
+{:create post_hasCreator {post: Int => person: Int, creationDate: Int}}
+{:create comment_hasCreator {comment: Int => person: Int, creationDate: Int}}
 {:create message_hasTag {message: Int, tag: Int}}
 {:create message_isLocatedIn {message: Int => country: Int}}
 {:create comment_replyOf {comment: Int => parent: Int}}

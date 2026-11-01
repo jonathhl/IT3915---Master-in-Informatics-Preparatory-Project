@@ -1,19 +1,91 @@
 # IC14. Trusted connection paths
 #
 # :params { person1Id: 14, person2Id: 27 }
+#
+{:create _dist {p: Int => d: Float, parent: Int}}
+{:create _frontier {p: Int}}
+{:create _counted {p: Int}}
+{:create _w {src: Int, dst: Int => w: Float}}
+{:create _bound {k: Int => d: Float}}
+{:create _improved {p: Int => d: Float, parent: Int}}
 
-parentCreator[c, b] := *comment_replyOf{comment: c, parent: m}, *post_hasCreator{post: m, person: b}
-parentCreator[c, b] := *comment_replyOf{comment: c, parent: m}, *comment_hasCreator{comment: m, person: b}
-reply[a, b, c] := parentCreator[c, b],
-    *comment_hasCreator{comment: c, person: a},
-    *knows{person1: a, person2: b}
-interaction[a, b, c] := reply[a, b, c]
-interaction[a, b, c] := reply[b, a, c]
-interactionTotal[a, b, count(c)] := interaction[a, b, c]
-weighted[a, b, w] := interactionTotal[a, b, n], w = max(round(40 - sqrt(n)), 1)
+{
+    ?[p, d, parent] <- [[$person1Id, 0.0, -1]]
+    :put _dist {p => d, parent}
+}
+{
+    ?[p] <- [[$person1Id]]
+    :put _frontier {p}
+}
+{
+    ?[k, d] <- [[0, 1e18]]
+    :put _bound {k => d}
+}
+{
+    ?[k, d] := p = $person2Id, *_dist{p, d}, k = 0
+    :put _bound {k => d}
+}
 
-start[p] <- [[$person1Id]]
-goal[p] <- [[$person2Id]]
-path[s, g, cost, route] <~ ShortestPathDijkstra(weighted[], start[], goal[])
+%loop
+    %if_not _frontier
+    %then %break
+    %end
 
-?[personIdsInPath, pathWeight] := path[s, g, pathWeight, personIdsInPath], is_finite(pathWeight)
+    # Edge weights of the frontier persons that have not been counted yet
+    {
+        todo[p] := *_frontier{p}, not *_counted{p}
+
+        # p's comment r replies to c's message
+        inter[p, c, r] := todo[p], *comment_hasCreator{person: p, comment: r},
+            *comment_replyOf{comment: r, parent: m}, *post_hasCreator{post: m, person: c}
+        inter[p, c, r] := todo[p], *comment_hasCreator{person: p, comment: r},
+            *comment_replyOf{comment: r, parent: m}, *comment_hasCreator{comment: m, person: c}
+        # c's comment r replies to p's message
+        inter[p, c, r] := todo[p], *post_hasCreator{person: p, post: m},
+            *comment_replyOf{parent: m, comment: r}, *comment_hasCreator{comment: r, person: c}
+        inter[p, c, r] := todo[p], *comment_hasCreator{person: p, comment: m},
+            *comment_replyOf{parent: m, comment: r}, *comment_hasCreator{comment: r, person: c}
+
+        total[p, c, count(r)] := inter[p, c, r], *knows{person1: p, person2: c}
+
+        ?[src, dst, w] := total[src, dst, n], w = max(round(40 - sqrt(n)), 1.0)
+        :put _w {src, dst => w}
+    }
+    {
+        ?[p] := *_frontier{p}
+        :put _counted {p}
+    }
+
+    # Best new path to each neighbour of the frontier, ties broken by the lowest previous person id
+    {
+        cand[c, d, parent] := *_frontier{p}, *_dist{p, d: dp}, *_w{src: p, dst: c, w}, *_bound{d: bound},
+            d = dp + w, d < bound, parent = p
+        best[c, min(d)] := cand[c, d, _]
+        bestParent[c, d, min(parent)] := best[c, d], cand[c, d, parent]
+
+        ?[p, d, parent] := bestParent[p, d, parent], not *_dist{p}
+        ?[p, d, parent] := bestParent[p, d, parent], *_dist{p, d: old}, d < old
+        :replace _improved {p => d, parent}
+    }
+    {
+        ?[p, d, parent] := *_improved{p, d, parent}
+        :put _dist {p => d, parent}
+    }
+    {
+        ?[p] := *_improved{p}
+        :replace _frontier {p}
+    }
+    {
+        ?[k, d] := p = $person2Id, *_dist{p, d}, k = 0
+        :put _bound {k => d}
+    }
+%end
+
+# Walk back from person2 to person1 along the previous persons
+%return {
+    walk[p, route] := p = $person2Id, *_dist{p}, route = [p]
+    walk[q, route] := walk[p, r], *_dist{p, parent: q}, q != -1, route = concat([q], r)
+
+    ?[personIdsInPath, pathWeight] := walk[q, personIdsInPath], q == $person1Id,
+        p = $person2Id, *_dist{p, d: pathWeight}
+}

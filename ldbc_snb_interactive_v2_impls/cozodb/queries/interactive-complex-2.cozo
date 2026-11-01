@@ -2,23 +2,31 @@
 #
 # :params { personId: 10995116278009, maxDate: 1287230400000 }
 
-friend[f] := *knows{person1: $personId, person2: f}
+{
+    friend[f] := *knows{person1: $personId, person2: f}
 
-message[personId, messageId, messageCreationDate, messageContent] :=
-    friend[personId],
-    *post_hasCreator{person: personId, post: messageId},
-    *post{id: messageId, creationDate: messageCreationDate, content, imageFile},
-    messageCreationDate < $maxDate,
-    messageContent = coalesce(content, imageFile)
-message[personId, messageId, messageCreationDate, messageContent] :=
-    friend[personId],
-    *comment_hasCreator{person: personId, comment: messageId},
-    *comment{id: messageId, creationDate: messageCreationDate, content: messageContent},
-    messageCreationDate < $maxDate
+    ?[messageCreationDate, messageId, personId] :=
+        friend[personId],
+        *post_hasCreator{person: personId, post: messageId, creationDate: messageCreationDate},
+        messageCreationDate < $maxDate
+    ?[messageCreationDate, messageId, personId] :=
+        friend[personId],
+        *comment_hasCreator{person: personId, comment: messageId, creationDate: messageCreationDate},
+        messageCreationDate < $maxDate
 
-?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
-    message[personId, messageId, messageCreationDate, messageContent],
-    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+    :order -messageCreationDate, messageId
+    :limit 20
+    :replace _recent {messageCreationDate, messageId, personId}
+}
+{
+    body[m, messageContent] := *_recent{messageId: m}, *post{id: m, content, imageFile},
+        messageContent = coalesce(content, imageFile)
+    body[m, messageContent] := *_recent{messageId: m}, *comment{id: m, content: messageContent}
 
-:order -messageCreationDate, messageId
-:limit 20
+    ?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
+        *_recent{messageCreationDate, messageId, personId},
+        body[messageId, messageContent],
+        *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+    :order -messageCreationDate, messageId
+}

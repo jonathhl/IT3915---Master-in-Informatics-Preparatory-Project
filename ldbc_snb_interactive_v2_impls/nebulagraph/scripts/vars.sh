@@ -1,0 +1,30 @@
+cd "$( cd "$( dirname "${BASH_SOURCE[0]:-${(%):-%x}}" )" >/dev/null 2>&1 && pwd )"
+cd ..
+
+# Docker Compose project; the containers are called ${NEBULA_PROJECT_NAME}-metad, -storaged and -graphd
+export NEBULA_PROJECT_NAME=${NEBULA_PROJECT_NAME:-snb-interactive-nebulagraph}
+export NEBULA_COMPOSE_FILE=`pwd`/docker-compose.yaml
+export NEBULA_NETWORK=${NEBULA_PROJECT_NAME}-net
+export NEBULA_VERSION=${NEBULA_VERSION:-v3.8.0}
+export NEBULA_CONSOLE_IMAGE=${NEBULA_CONSOLE_IMAGE:-vesoft/nebula-console:${NEBULA_VERSION}}
+
+# The database files are stored on the host (bind mounts), not inside Docker, so they survive stopping and
+# removing the containers. Only delete-database.sh deletes them.
+export NEBULA_CONTAINER_ROOT=${NEBULA_CONTAINER_ROOT:-`pwd`/scratch}
+export NEBULA_DATA_DIR=${NEBULA_CONTAINER_ROOT}/data
+# The containers run as the host user (the images default to root), so the files in NEBULA_DATA_DIR
+# belong to you and can be deleted without sudo.
+export NEBULA_DOCKER_USER="$(id -u):$(id -g)"
+
+# Port of graphd (the query service) on the host. The LDBC driver connects here.
+export NEBULA_PORT=${NEBULA_PORT:-9669}
+# Authentication is disabled in the images (enable_authorize=false), so any password is accepted
+export NEBULA_USER=${NEBULA_USER:-root}
+export NEBULA_PASSWORD=${NEBULA_PASSWORD:-nebula}
+
+# RocksDB block cache of storaged in MB. The image default is only 4 MB; set this to fit the VM.
+export NEBULA_ROCKSDB_BLOCK_CACHE=${NEBULA_ROCKSDB_BLOCK_CACHE:-4096}
+# Timeout of one RPC from graphd to storaged in ms (image default 60000). Raise it if large complex queries time out.
+export NEBULA_STORAGE_CLIENT_TIMEOUT_MS=${NEBULA_STORAGE_CLIENT_TIMEOUT_MS:-600000}
+# how long start.sh waits for the services before giving up, in seconds
+export NEBULA_STARTUP_TIMEOUT=${NEBULA_STARTUP_TIMEOUT:-300}

@@ -22,6 +22,13 @@ export NEBULA_PORT=${NEBULA_PORT:-9669}
 export NEBULA_USER=${NEBULA_USER:-root}
 export NEBULA_PASSWORD=${NEBULA_PASSWORD:-nebula}
 
+# Graph space (database) that holds the LDBC graph
+export NEBULA_SPACE=${NEBULA_SPACE:-ldbc_snb}
+# Number of partitions of the graph space; cannot be changed without recreating the space and reloading.
+# NebulaGraph's docs suggest 2 x the number of disks for HDDs (20 x for SSDs); 2 also comes closest to the other
+# implementations, which keep the graph in a single store.
+export NEBULA_PARTITIONS=${NEBULA_PARTITIONS:-2}
+
 # RocksDB block cache of storaged in MB. The image default is only 4 MB; set this to fit the VM.
 export NEBULA_ROCKSDB_BLOCK_CACHE=${NEBULA_ROCKSDB_BLOCK_CACHE:-4096}
 # Timeout of one RPC from graphd to storaged in ms (image default 60000). Raise it if large complex queries time out.

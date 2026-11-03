@@ -35,3 +35,13 @@ export NEBULA_ROCKSDB_BLOCK_CACHE=${NEBULA_ROCKSDB_BLOCK_CACHE:-4096}
 export NEBULA_STORAGE_CLIENT_TIMEOUT_MS=${NEBULA_STORAGE_CLIENT_TIMEOUT_MS:-600000}
 # how long start.sh waits for the services before giving up, in seconds
 export NEBULA_STARTUP_TIMEOUT=${NEBULA_STARTUP_TIMEOUT:-300}
+
+# Data loading (scripts/load-data.sh). NEBULA_CSV_DIR is set by use-datagen-data-set.sh.
+# encode-csv.py writes the CSV files with encoded VIDs here; they are kept and reused for the same data set,
+# and replaced when another data set is loaded. delete-database.sh does not remove them.
+export NEBULA_ENCODED_CSV_DIR=${NEBULA_CONTAINER_ROOT}/csv
+export NEBULA_CSV_MOUNT=/data/csv
+export NEBULA_IMPORTER_IMAGE=${NEBULA_IMPORTER_IMAGE:-vesoft/nebula-importer:v4.1.0}
+
+# a copy of NEBULA_DATA_DIR, made by backup-database.sh and copied back by restore-database.sh
+export NEBULA_BACKUP_DIR=${NEBULA_CONTAINER_ROOT}/backup-data

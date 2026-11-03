@@ -1,0 +1,310 @@
+# NebulaGraph Importer (v4) configuration for the LDBC SNB initial snapshot. Used by scripts/load-data.sh, which
+# replaces the __PLACEHOLDERS__ with the settings from scripts/vars.sh.
+#
+# Input: the files written by scripts/encode-csv.py, mounted at /data/csv. Each row has the encoded VIDs in front:
+#   vertex files: vid, <original columns>          edge files: srcVid, dstVid, <original columns>
+# so the column numbers below are the original numbers (see ../cypher/headers/) + 1 for vertices, + 2 for edges.
+#
+# Empty values ("") are stored as NULL (nullable + nullValue ""), like the Cypher import (--ignore-empty-strings)
+# and the JanusGraph loader, e.g. a Post has either content or imageFile.
+# Integer properties and ids are never empty in the data, so they are not nullable: an empty value is an error.
+#
+# Batch size and concurrency are the Importer's defaults.
+
+client:
+  version: v3
+  address: "graphd:9669"
+  user: __NEBULA_USER__
+  password: __NEBULA_PASSWORD__
+  retry: 3
+  retryInitialInterval: 1s
+
+manager:
+  spaceName: __NEBULA_SPACE__
+  statsInterval: 10s
+
+log:
+  level: INFO
+  console: true
+
+# shared settings (YAML anchors)
+x-csv: &csv
+  delimiter: "|"
+x-vid: &vid
+  type: INT
+  index: 0
+x-src: &src
+  id:
+    type: INT
+    index: 0
+x-dst: &dst
+  id:
+    type: INT
+    index: 1
+
+sources:
+  # ============================================================ static vertices
+
+  # id|name|url  ->  vid=0, id=1, name=2, url=3
+  - path: /data/csv/static/Tag.csv
+    csv: *csv
+    tags:
+      - name: Tag
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 1 }
+          - { name: name, type: STRING, index: 2, nullable: true, nullValue: "" }
+          - { name: url, type: STRING, index: 3, nullable: true, nullValue: "" }
+
+  - path: /data/csv/static/TagClass.csv
+    csv: *csv
+    tags:
+      - name: TagClass
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 1 }
+          - { name: name, type: STRING, index: 2, nullable: true, nullValue: "" }
+          - { name: url, type: STRING, index: 3, nullable: true, nullValue: "" }
+
+  # id|name|url|type  ->  vid=0, id=1, name=2, url=3, type=4
+  # every row gets the Place tag, plus City, Country or Continent depending on the type column
+  - path: /data/csv/static/Place.csv
+    csv: *csv
+    tags:
+      - name: Place
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 1 }
+          - { name: name, type: STRING, index: 2, nullable: true, nullValue: "" }
+          - { name: url, type: STRING, index: 3, nullable: true, nullValue: "" }
+      - name: City
+        id: *vid
+        filter: { expr: 'Record[4] == "City"' }
+      - name: Country
+        id: *vid
+        filter: { expr: 'Record[4] == "Country"' }
+      - name: Continent
+        id: *vid
+        filter: { expr: 'Record[4] == "Continent"' }
+
+  # id|type|name|url  ->  vid=0, id=1, type=2, name=3, url=4
+  - path: /data/csv/static/Organisation.csv
+    csv: *csv
+    tags:
+      - name: Organisation
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 1 }
+          - { name: name, type: STRING, index: 3, nullable: true, nullValue: "" }
+          - { name: url, type: STRING, index: 4, nullable: true, nullValue: "" }
+      - name: University
+        id: *vid
+        filter: { expr: 'Record[2] == "University"' }
+      - name: Company
+        id: *vid
+        filter: { expr: 'Record[2] == "Company"' }
+
+  # ============================================================ dynamic vertices
+
+  # creationDate|id|firstName|lastName|gender|birthday|locationIP|browserUsed|speaks|email
+  #   ->  vid=0, creationDate=1, id=2, firstName=3, lastName=4, gender=5, birthday=6, locationIP=7,
+  #       browserUsed=8, speaks=9, email=10
+  - path: /data/csv/dynamic/Person.csv
+    csv: *csv
+    tags:
+      - name: Person
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 2 }
+          - { name: firstName, type: STRING, index: 3, nullable: true, nullValue: "" }
+          - { name: lastName, type: STRING, index: 4, nullable: true, nullValue: "" }
+          - { name: gender, type: STRING, index: 5, nullable: true, nullValue: "" }
+          - { name: birthday, type: INT, index: 6 }
+          - { name: creationDate, type: INT, index: 1 }
+          - { name: locationIP, type: STRING, index: 7, nullable: true, nullValue: "" }
+          - { name: browserUsed, type: STRING, index: 8, nullable: true, nullValue: "" }
+          - { name: speaks, type: STRING, index: 9, nullable: true, nullValue: "" }
+          - { name: email, type: STRING, index: 10, nullable: true, nullValue: "" }
+
+  # creationDate|id|title  ->  vid=0, creationDate=1, id=2, title=3
+  - path: /data/csv/dynamic/Forum.csv
+    csv: *csv
+    tags:
+      - name: Forum
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 2 }
+          - { name: title, type: STRING, index: 3, nullable: true, nullValue: "" }
+          - { name: creationDate, type: INT, index: 1 }
+
+  # creationDate|id|imageFile|locationIP|browserUsed|language|content|length
+  #   ->  vid=0, creationDate=1, id=2, imageFile=3, locationIP=4, browserUsed=5, language=6, content=7, length=8
+  - path: /data/csv/dynamic/Post.csv
+    csv: *csv
+    tags:
+      - name: Message
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 2 }
+          - { name: creationDate, type: INT, index: 1 }
+          - { name: locationIP, type: STRING, index: 4, nullable: true, nullValue: "" }
+          - { name: browserUsed, type: STRING, index: 5, nullable: true, nullValue: "" }
+          - { name: content, type: STRING, index: 7, nullable: true, nullValue: "" }
+          - { name: length, type: INT, index: 8 }
+      - name: Post
+        id: *vid
+        props:
+          - { name: imageFile, type: STRING, index: 3, nullable: true, nullValue: "" }
+          - { name: language, type: STRING, index: 6, nullable: true, nullValue: "" }
+
+  # creationDate|id|locationIP|browserUsed|content|length
+  #   ->  vid=0, creationDate=1, id=2, locationIP=3, browserUsed=4, content=5, length=6
+  - path: /data/csv/dynamic/Comment.csv
+    csv: *csv
+    tags:
+      - name: Message
+        id: *vid
+        props:
+          - { name: id, type: INT, index: 2 }
+          - { name: creationDate, type: INT, index: 1 }
+          - { name: locationIP, type: STRING, index: 3, nullable: true, nullValue: "" }
+          - { name: browserUsed, type: STRING, index: 4, nullable: true, nullValue: "" }
+          - { name: content, type: STRING, index: 5, nullable: true, nullValue: "" }
+          - { name: length, type: INT, index: 6 }
+      - name: Comment
+        id: *vid
+
+  # ============================================================ static edges (no properties)
+  # src|dst  ->  srcVid=0, dstVid=1, src=2, dst=3
+
+  - path: /data/csv/static/Place_isPartOf_Place.csv
+    csv: *csv
+    edges:
+      - { name: IS_PART_OF, src: *src, dst: *dst }
+
+  - path: /data/csv/static/Organisation_isLocatedIn_Place.csv
+    csv: *csv
+    edges:
+      - { name: IS_LOCATED_IN, src: *src, dst: *dst }
+
+  - path: /data/csv/static/Tag_hasType_TagClass.csv
+    csv: *csv
+    edges:
+      - { name: HAS_TYPE, src: *src, dst: *dst }
+
+  - path: /data/csv/static/TagClass_isSubclassOf_TagClass.csv
+    csv: *csv
+    edges:
+      - { name: IS_SUBCLASS_OF, src: *src, dst: *dst }
+
+  # ============================================================ dynamic edges
+  # creationDate|src|dst[|classYear or workFrom]  ->  srcVid=0, dstVid=1, creationDate=2, src=3, dst=4[, 5]
+
+  - path: /data/csv/dynamic/Person_knows_Person.csv
+    csv: *csv
+    edges:
+      - name: KNOWS
+        src: *src
+        dst: *dst
+        props: &creationDate
+          - { name: creationDate, type: INT, index: 2 }
+
+  - path: /data/csv/dynamic/Person_isLocatedIn_City.csv
+    csv: *csv
+    edges:
+      - { name: IS_LOCATED_IN, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Person_hasInterest_Tag.csv
+    csv: *csv
+    edges:
+      - { name: HAS_INTEREST, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Person_studyAt_University.csv
+    csv: *csv
+    edges:
+      - name: STUDY_AT
+        src: *src
+        dst: *dst
+        props:
+          - { name: creationDate, type: INT, index: 2 }
+          - { name: classYear, type: INT, index: 5 }
+
+  - path: /data/csv/dynamic/Person_workAt_Company.csv
+    csv: *csv
+    edges:
+      - name: WORK_AT
+        src: *src
+        dst: *dst
+        props:
+          - { name: creationDate, type: INT, index: 2 }
+          - { name: workFrom, type: INT, index: 5 }
+
+  - path: /data/csv/dynamic/Person_likes_Post.csv
+    csv: *csv
+    edges:
+      - { name: LIKES, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Person_likes_Comment.csv
+    csv: *csv
+    edges:
+      - { name: LIKES, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Forum_hasMember_Person.csv
+    csv: *csv
+    edges:
+      - { name: HAS_MEMBER, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Forum_hasModerator_Person.csv
+    csv: *csv
+    edges:
+      - { name: HAS_MODERATOR, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Forum_hasTag_Tag.csv
+    csv: *csv
+    edges:
+      - { name: HAS_TAG, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Forum_containerOf_Post.csv
+    csv: *csv
+    edges:
+      - { name: CONTAINER_OF, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Post_hasCreator_Person.csv
+    csv: *csv
+    edges:
+      - { name: HAS_CREATOR, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Post_hasTag_Tag.csv
+    csv: *csv
+    edges:
+      - { name: HAS_TAG, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Post_isLocatedIn_Country.csv
+    csv: *csv
+    edges:
+      - { name: IS_LOCATED_IN, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Comment_hasCreator_Person.csv
+    csv: *csv
+    edges:
+      - { name: HAS_CREATOR, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Comment_hasTag_Tag.csv
+    csv: *csv
+    edges:
+      - { name: HAS_TAG, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Comment_isLocatedIn_Country.csv
+    csv: *csv
+    edges:
+      - { name: IS_LOCATED_IN, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Comment_replyOf_Post.csv
+    csv: *csv
+    edges:
+      - { name: REPLY_OF, src: *src, dst: *dst, props: *creationDate }
+
+  - path: /data/csv/dynamic/Comment_replyOf_Comment.csv
+    csv: *csv
+    edges:
+      - { name: REPLY_OF, src: *src, dst: *dst, props: *creationDate }

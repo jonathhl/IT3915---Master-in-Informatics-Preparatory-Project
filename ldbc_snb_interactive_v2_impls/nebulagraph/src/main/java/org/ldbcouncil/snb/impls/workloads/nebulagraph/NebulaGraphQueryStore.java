@@ -1,0 +1,310 @@
+package org.ldbcouncil.snb.impls.workloads.nebulagraph;
+
+import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.TimeZone;
+
+import org.ldbcouncil.snb.driver.DbException;
+import org.ldbcouncil.snb.driver.workloads.interactive.queries.*;
+import org.ldbcouncil.snb.impls.workloads.QueryStore;
+import org.ldbcouncil.snb.impls.workloads.converter.Converter;
+import org.ldbcouncil.snb.impls.workloads.nebulagraph.converter.NebulaGraphConverter;
+
+/**
+ * Loads the queries from queries/*.ngql and builds their parameter maps.
+ *
+ * Like CypherQueryStore, the maps hold Java types (Long, String, ...) instead of strings, because they are
+ * sent as server-side parameters, and they use the same parameter names and date handling (epoch milliseconds).
+ *
+ * In addition, every LDBC id parameter is also passed as a NebulaGraph vertex id (see NebulaGraphVid), under
+ * the same name with "Id" replaced by "Vid", e.g. personId -> personVid. Queries start from the VID
+ * (WHERE id(p) == $personVid), which is a direct lookup; the plain id stays available, e.g. for inserts.
+ */
+public class NebulaGraphQueryStore extends QueryStore
+{
+    public NebulaGraphQueryStore( String path ) throws DbException
+    {
+        super( path, ".ngql" );
+    }
+
+    @Override
+    protected Converter getConverter()
+    {
+        return new NebulaGraphConverter();
+    }
+
+    static protected Date addDays( Date startDate, int days )
+    {
+        final Calendar cal = Calendar.getInstance( TimeZone.getTimeZone( "GMT" ) );
+        cal.setTime( startDate );
+        cal.add( Calendar.DATE, days );
+        return cal.getTime();
+    }
+
+    /** personId -> personVid, person1Id -> person1Vid */
+    public static String vidName( String idName )
+    {
+        if ( !idName.endsWith( "Id" ) )
+        {
+            throw new IllegalArgumentException( "Not an id parameter: " + idName );
+        }
+        return idName.substring( 0, idName.length() - 2 ) + "Vid";
+    }
+
+    /**
+     * Builds a parameter map. put(name, value) adds a plain parameter, putId(name, type code, id) adds the
+     * LDBC id under its name and the VID under vidName(name).
+     */
+    public static class Parameters
+    {
+        private final Map<String, Object> map = new HashMap<>();
+
+        public Parameters put( String name, Object value )
+        {
+            map.put( name, value );
+            return this;
+        }
+
+        public Parameters putId( String name, long typeCode, long ldbcId )
+        {
+            map.put( name, ldbcId );
+            map.put( vidName( name ), NebulaGraphVid.encode( typeCode, ldbcId ) );
+            return this;
+        }
+
+        public Map<String, Object> build()
+        {
+            return map;
+        }
+    }
+
+    // Complex queries
+
+    @Override
+    public Map<String, Object> getQuery1Map( LdbcQuery1 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery1.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ1() )
+                .put( LdbcQuery1.FIRST_NAME, operation.getFirstName() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery2Map( LdbcQuery2 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery2.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ2() )
+                .put( LdbcQuery2.MAX_DATE, operation.getMaxDate().getTime() )
+                .put( LdbcQuery2.LIMIT, operation.getLimit() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery3Map( LdbcQuery3a operation )
+    {
+        final Date endDate = addDays( operation.getStartDate(), operation.getDurationDays() );
+        return new Parameters()
+                .putId( LdbcQuery3a.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ3() )
+                .put( LdbcQuery3a.COUNTRY_X_NAME, operation.getCountryXName() )
+                .put( LdbcQuery3a.COUNTRY_Y_NAME, operation.getCountryYName() )
+                .put( LdbcQuery3a.START_DATE, operation.getStartDate().getTime() )
+                .put( "endDate", endDate.getTime() )
+                .put( LdbcQuery3a.LIMIT, operation.getLimit() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery3Map( LdbcQuery3b operation )
+    {
+        final Date endDate = addDays( operation.getStartDate(), operation.getDurationDays() );
+        return new Parameters()
+                .putId( LdbcQuery3b.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ3() )
+                .put( LdbcQuery3b.COUNTRY_X_NAME, operation.getCountryXName() )
+                .put( LdbcQuery3b.COUNTRY_Y_NAME, operation.getCountryYName() )
+                .put( LdbcQuery3b.START_DATE, operation.getStartDate().getTime() )
+                .put( "endDate", endDate.getTime() )
+                .put( LdbcQuery3b.LIMIT, operation.getLimit() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery4Map( LdbcQuery4 operation )
+    {
+        final Date endDate = addDays( operation.getStartDate(), operation.getDurationDays() );
+        return new Parameters()
+                .putId( LdbcQuery4.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ4() )
+                .put( LdbcQuery4.START_DATE, operation.getStartDate().getTime() )
+                .put( "endDate", endDate.getTime() )
+                .put( LdbcQuery4.LIMIT, operation.getLimit() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery5Map( LdbcQuery5 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery5.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ5() )
+                .put( LdbcQuery5.MIN_DATE, operation.getMinDate().getTime() )
+                .put( LdbcQuery5.LIMIT, operation.getLimit() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery6Map( LdbcQuery6 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery6.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ6() )
+                .put( LdbcQuery6.TAG_NAME, operation.getTagName() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery7Map( LdbcQuery7 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery7.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ7() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery8Map( LdbcQuery8 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery8.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ8() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery9Map( LdbcQuery9 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery9.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ9() )
+                .put( LdbcQuery9.MAX_DATE, operation.getMaxDate().getTime() )
+                .put( LdbcQuery9.LIMIT, operation.getLimit() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery10Map( LdbcQuery10 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery10.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ10() )
+                .put( LdbcQuery10.MONTH, operation.getMonth() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery11Map( LdbcQuery11 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery11.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ11() )
+                .put( LdbcQuery11.COUNTRY_NAME, operation.getCountryName() )
+                .put( LdbcQuery11.WORK_FROM_YEAR, operation.getWorkFromYear() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery12Map( LdbcQuery12 operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery12.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdQ12() )
+                .put( LdbcQuery12.TAG_CLASS_NAME, operation.getTagClassName() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery13Map( LdbcQuery13a operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery13a.PERSON1_ID, NebulaGraphVid.PERSON, operation.getPerson1IdQ13StartNode() )
+                .putId( LdbcQuery13a.PERSON2_ID, NebulaGraphVid.PERSON, operation.getPerson2IdQ13EndNode() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery13Map( LdbcQuery13b operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery13b.PERSON1_ID, NebulaGraphVid.PERSON, operation.getPerson1IdQ13StartNode() )
+                .putId( LdbcQuery13b.PERSON2_ID, NebulaGraphVid.PERSON, operation.getPerson2IdQ13EndNode() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery14Map( LdbcQuery14a operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery14a.PERSON1_ID, NebulaGraphVid.PERSON, operation.getPerson1IdQ14StartNode() )
+                .putId( LdbcQuery14a.PERSON2_ID, NebulaGraphVid.PERSON, operation.getPerson2IdQ14EndNode() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getQuery14Map( LdbcQuery14b operation )
+    {
+        return new Parameters()
+                .putId( LdbcQuery14b.PERSON1_ID, NebulaGraphVid.PERSON, operation.getPerson1IdQ14StartNode() )
+                .putId( LdbcQuery14b.PERSON2_ID, NebulaGraphVid.PERSON, operation.getPerson2IdQ14EndNode() )
+                .build();
+    }
+
+    // Short queries
+
+    @Override
+    public Map<String, Object> getShortQuery1PersonProfileMap( LdbcShortQuery1PersonProfile operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery1PersonProfile.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdSQ1() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getShortQuery2PersonPostsMap( LdbcShortQuery2PersonPosts operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery2PersonPosts.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdSQ2() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getShortQuery3PersonFriendsMap( LdbcShortQuery3PersonFriends operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery3PersonFriends.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonIdSQ3() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getShortQuery4MessageContentMap( LdbcShortQuery4MessageContent operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery4MessageContent.MESSAGE_ID, NebulaGraphVid.MESSAGE, operation.getMessageIdContent() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getShortQuery5MessageCreatorMap( LdbcShortQuery5MessageCreator operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery5MessageCreator.MESSAGE_ID, NebulaGraphVid.MESSAGE, operation.getMessageIdCreator() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getShortQuery6MessageForumMap( LdbcShortQuery6MessageForum operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery6MessageForum.MESSAGE_ID, NebulaGraphVid.MESSAGE, operation.getMessageForumId() )
+                .build();
+    }
+
+    @Override
+    public Map<String, Object> getShortQuery7MessageRepliesMap( LdbcShortQuery7MessageReplies operation )
+    {
+        return new Parameters()
+                .putId( LdbcShortQuery7MessageReplies.MESSAGE_ID, NebulaGraphVid.MESSAGE, operation.getMessageRepliesId() )
+                .build();
+    }
+}

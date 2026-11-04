@@ -27,6 +27,9 @@ else
         --detach \
         --publish=127.0.0.1:${COZODB_PORT}:9070 \
         --user $(id -u):$(id -g) \
+        --memory=250g \
+        --memory-swap=250g \
+        --env MALLOC_ARENA_MAX=4 \
         --volume=${COZODB_DATA_DIR}:${COZODB_DATA_MOUNT} \
         --volume=${COZODB_CSV_DIR}:${COZODB_CSV_MOUNT}:ro \
         --name ${COZODB_CONTAINER_NAME} \

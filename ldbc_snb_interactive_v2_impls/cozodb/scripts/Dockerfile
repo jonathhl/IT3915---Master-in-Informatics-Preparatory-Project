@@ -4,7 +4,7 @@ ARG COZO_VERSION=0.7.6
 ARG TARGETARCH=amd64
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl jq socat \
+    && apt-get install -y --no-install-recommends ca-certificates curl jq socat libjemalloc2 \
     && rm -rf /var/lib/apt/lists/*
 
 # Cozo has no official image, so the released standalone binary is used

@@ -1,0 +1,19 @@
+# IC6. Tag co-occurrence
+#
+# :params { personId: 4398046511333, tagName: "Carl_Gustaf_Emil_Mannerheim" }
+
+knownTag[t] := *tag{id: t, name: $tagName}
+
+hop1[f] := *knows{person1: $personId, person2: f}
+friend[f] := hop1[f]
+friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
+
+post[p] := friend[f], *post_hasCreator{person: f, post: p},
+    knownTag[kt], *message_hasTag{message: p, tag: kt}
+otherTag[t, p] := post[p], *message_hasTag{message: p, tag: t}, not knownTag[t]
+tagCount[t, count(p)] := otherTag[t, p]
+
+?[tagName, postCount] := tagCount[t, postCount], *tag{id: t, name: tagName}
+
+:order -postCount, tagName
+:limit 10

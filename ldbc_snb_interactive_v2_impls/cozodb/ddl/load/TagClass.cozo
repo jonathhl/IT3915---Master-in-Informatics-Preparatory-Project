@@ -1,0 +1,4 @@
+# static/TagClass: id|name|url
+csv[id, name, url] <~ CsvReader(url: '__FILE__', types: ['Int', 'String', 'String'], has_headers: false, delimiter: '|')
+?[id, name, url] := csv[id, name, url]
+:put tagclass {id => name, url}

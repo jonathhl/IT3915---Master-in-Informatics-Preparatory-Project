@@ -1,0 +1,4 @@
+# dynamic/Forum_hasMember_Person: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[forum, person, creationDate] := csv[creationDate, src, dst], forum = src, person = dst
+:put forum_hasMember {forum, person => creationDate}

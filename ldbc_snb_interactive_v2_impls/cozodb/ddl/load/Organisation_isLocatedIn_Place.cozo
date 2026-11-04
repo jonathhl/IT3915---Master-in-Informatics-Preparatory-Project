@@ -1,0 +1,4 @@
+# static/Organisation_isLocatedIn_Place: src|dst
+csv[src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int'], has_headers: false, delimiter: '|')
+?[organisation, place] := csv[src, dst], organisation = src, place = dst
+:put organisation_isLocatedIn {organisation => place}

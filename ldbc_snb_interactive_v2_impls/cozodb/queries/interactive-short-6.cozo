@@ -1,0 +1,13 @@
+# IS6. Forum of a message
+#
+# :params { messageId: 206158431836 }
+
+ancestor[m] := m = $messageId
+ancestor[m] := ancestor[c], *comment_replyOf{comment: c, parent: m}
+
+?[forumId, forumTitle, moderatorId, moderatorFirstName, moderatorLastName] :=
+    ancestor[post],
+    *forum_containerOf{post, forum: forumId},
+    *forum{id: forumId, title: forumTitle},
+    *forum_hasModerator{forum: forumId, person: moderatorId},
+    *person{id: moderatorId, firstName: moderatorFirstName, lastName: moderatorLastName}

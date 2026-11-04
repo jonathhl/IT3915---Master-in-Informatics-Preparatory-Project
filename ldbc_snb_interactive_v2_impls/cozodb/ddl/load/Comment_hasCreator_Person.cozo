@@ -1,0 +1,4 @@
+# dynamic/Comment_hasCreator_Person: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[comment, person, creationDate] := csv[creationDate, src, dst], comment = src, person = dst
+:put comment_hasCreator {comment => person, creationDate}

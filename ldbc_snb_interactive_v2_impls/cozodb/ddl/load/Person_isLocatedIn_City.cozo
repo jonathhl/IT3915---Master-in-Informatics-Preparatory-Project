@@ -1,0 +1,4 @@
+# dynamic/Person_isLocatedIn_City: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[person, city] := csv[creationDate, src, dst], person = src, city = dst
+:put person_isLocatedIn {person => city}

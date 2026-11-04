@@ -1,0 +1,4 @@
+# dynamic/Forum_containerOf_Post: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[post, forum] := csv[creationDate, src, dst], forum = src, post = dst
+:put forum_containerOf {post => forum}

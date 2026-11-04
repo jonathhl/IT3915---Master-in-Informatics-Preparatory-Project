@@ -1,0 +1,4 @@
+# dynamic/Forum: creationDate|id|title
+csv[creationDate, id, title] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'String'], has_headers: false, delimiter: '|')
+?[id, title, creationDate] := csv[creationDate, id, title]
+:put forum {id => title, creationDate}

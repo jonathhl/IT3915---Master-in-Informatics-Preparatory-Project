@@ -1,0 +1,4 @@
+# DEL3. Remove comment like
+
+?[person, message] <- [[$personId, $commentId]]
+:rm person_likes {person, message}

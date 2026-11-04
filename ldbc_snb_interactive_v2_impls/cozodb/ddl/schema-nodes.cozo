@@ -1,0 +1,45 @@
+# Node relations. Ids and dates (epoch milliseconds) are Int.
+
+{:create place {id: Int => name: String, url: String, type: String}}
+{:create organisation {id: Int => type: String, name: String, url: String}}
+{:create tag {id: Int => name: String, url: String}}
+{:create tagclass {id: Int => name: String, url: String}}
+
+{:create person {
+    id: Int
+    =>
+    firstName: String,
+    lastName: String,
+    gender: String,
+    birthday: Int,
+    creationDate: Int,
+    locationIP: String,
+    browserUsed: String,
+    speaks: [String],
+    email: [String]
+}}
+
+{:create forum {id: Int => title: String, creationDate: Int}}
+
+# content is null for posts that only have an image
+{:create post {
+    id: Int
+    =>
+    creationDate: Int,
+    locationIP: String,
+    browserUsed: String,
+    language: String?,
+    content: String?,
+    length: Int,
+    imageFile: String?
+}}
+
+{:create comment {
+    id: Int
+    =>
+    creationDate: Int,
+    locationIP: String,
+    browserUsed: String,
+    content: String,
+    length: Int
+}}

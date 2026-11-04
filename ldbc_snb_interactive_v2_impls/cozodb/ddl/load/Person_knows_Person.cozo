@@ -1,0 +1,6 @@
+# dynamic/Person_knows_Person: creationDate|src|dst
+# Each friendship is stored in both directions
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[person1, person2, creationDate] := csv[creationDate, src, dst], person1 = src, person2 = dst
+?[person1, person2, creationDate] := csv[creationDate, src, dst], person1 = dst, person2 = src
+:put knows {person1, person2 => creationDate}

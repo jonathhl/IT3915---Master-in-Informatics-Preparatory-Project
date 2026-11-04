@@ -1,0 +1,29 @@
+# IS2. Recent messages of a person
+#
+# :params { personId: 10995116277795 }
+
+cand[messageCreationDate, messageId] :=
+    *post_hasCreator{person: $personId, post: messageId, creationDate: messageCreationDate}
+cand[messageCreationDate, messageId] :=
+    *comment_hasCreator{person: $personId, comment: messageId, creationDate: messageCreationDate}
+allCand[collect(e)] := cand[d, m], e = [-d, m]
+recent[messageCreationDate, messageId] := allCand[l], s = sorted(l),
+    i in int_range(0, min(10, length(s))), e = get(s, i),
+    messageCreationDate = -get(e, 0), messageId = get(e, 1)
+
+body[m, messageContent] := recent[d, m], *post{id: m, content, imageFile},
+    messageContent = coalesce(imageFile, content)
+body[m, messageContent] := recent[d, m], *comment{id: m, content: messageContent}
+
+thread[m, ancestor] := recent[d, m], ancestor = m
+thread[m, ancestor] := thread[m, c], *comment_replyOf{comment: c, parent: ancestor}
+
+?[messageId, messageContent, messageCreationDate, originalPostId, originalPostAuthorId,
+  originalPostAuthorFirstName, originalPostAuthorLastName] :=
+    recent[messageCreationDate, messageId],
+    body[messageId, messageContent],
+    thread[messageId, originalPostId],
+    *post_hasCreator{post: originalPostId, person: originalPostAuthorId},
+    *person{id: originalPostAuthorId, firstName: originalPostAuthorFirstName, lastName: originalPostAuthorLastName}
+
+:order -messageCreationDate, messageId

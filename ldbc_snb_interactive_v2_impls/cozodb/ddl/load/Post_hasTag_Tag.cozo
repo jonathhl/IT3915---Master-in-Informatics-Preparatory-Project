@@ -1,0 +1,4 @@
+# dynamic/Post_hasTag_Tag: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[message, tag] := csv[creationDate, src, dst], message = src, tag = dst
+:put message_hasTag {message, tag}

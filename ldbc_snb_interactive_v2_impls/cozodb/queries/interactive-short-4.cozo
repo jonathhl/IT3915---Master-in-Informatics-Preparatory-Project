@@ -1,0 +1,9 @@
+# IS4. Content of a message
+#
+# :params { messageId: 206158431836 }
+
+?[messageCreationDate, messageContent] :=
+    *post{id: $messageId, creationDate: messageCreationDate, content, imageFile},
+    messageContent = coalesce(content, imageFile)
+?[messageCreationDate, messageContent] :=
+    *comment{id: $messageId, creationDate: messageCreationDate, content: messageContent}

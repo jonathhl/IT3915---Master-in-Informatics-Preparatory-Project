@@ -1,0 +1,45 @@
+# DEL7. Remove comment subthread: the comment and all comments replying to it, directly or indirectly
+
+{
+    thread[m] := m = $commentId
+    thread[m] := thread[parent], *comment_replyOf{parent, comment: m}
+    ?[id] := thread[id]
+    :replace _msgs {id}
+}
+# Remove the messages in _msgs from every relation that refers to them
+{
+    ?[id] := *_msgs{id}
+    :rm post {id}
+}
+{
+    ?[id] := *_msgs{id}
+    :rm comment {id}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm post_hasCreator {post}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_hasCreator {comment}
+}
+{
+    ?[message] := *_msgs{id: message}
+    :rm message_isLocatedIn {message}
+}
+{
+    ?[message, tag] := *_msgs{id: message}, *message_hasTag{message, tag}
+    :rm message_hasTag {message, tag}
+}
+{
+    ?[comment] := *_msgs{id: comment}
+    :rm comment_replyOf {comment}
+}
+{
+    ?[post] := *_msgs{id: post}
+    :rm forum_containerOf {post}
+}
+{
+    ?[person, message] := *_msgs{id: message}, *person_likes{message, person}
+    :rm person_likes {person, message}
+}

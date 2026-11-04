@@ -85,6 +85,7 @@
                 <module>postgres</module>
                 <module>umbra</module>
                 <module>tigergraph</module>
+                <module>cozodb</module>
                 <module>janusgraph</module>
           </modules>
         </profile>
@@ -116,6 +117,12 @@
             <id>tigergraph</id>
             <modules>
                 <module>tigergraph</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>cozodb</id>
+            <modules>
+                <module>cozodb</module>
             </modules>
         </profile>
         <profile>

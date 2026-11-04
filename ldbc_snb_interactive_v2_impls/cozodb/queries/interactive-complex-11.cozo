@@ -1,0 +1,19 @@
+# IC11. Job referral
+#
+# :params { personId: 10995116277918, countryName: "Hungary", workFromYear: 2011 }
+
+hop1[f] := *knows{person1: $personId, person2: f}
+friend[f] := hop1[f]
+friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
+
+?[personId, personFirstName, personLastName, organizationName, organizationWorkFromYear] :=
+    *place{id: country, name: $countryName}, *place{id: country, type: 'Country'},
+    friend[personId],
+    *person_workAt{person: personId, organisation: company, workFrom: organizationWorkFromYear},
+    organizationWorkFromYear < $workFromYear,
+    *organisation_isLocatedIn{organisation: company, place: country},
+    *organisation{id: company, name: organizationName},
+    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+:order organizationWorkFromYear, personId, -organizationName
+:limit 10

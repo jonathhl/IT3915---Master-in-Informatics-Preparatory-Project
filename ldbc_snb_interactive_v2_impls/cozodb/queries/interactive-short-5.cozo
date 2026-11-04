@@ -1,0 +1,10 @@
+# IS5. Creator of a message
+#
+# :params { messageId: 206158431836 }
+
+creator[p] := *post_hasCreator{post: $messageId, person: p}
+creator[p] := *comment_hasCreator{comment: $messageId, person: p}
+
+?[personId, firstName, lastName] :=
+    creator[personId],
+    *person{id: personId, firstName, lastName}

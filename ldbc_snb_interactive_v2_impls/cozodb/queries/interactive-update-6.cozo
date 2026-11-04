@@ -1,0 +1,26 @@
+# IU6. Add post, with its creator, forum, country and tags.
+# An empty content or imageFile is stored as null, as in the Cypher implementation
+
+{
+    ?[id, creationDate, locationIP, browserUsed, language, content, length, imageFile] :=
+        id = $postId, creationDate = $creationDate, locationIP = $locationIP, browserUsed = $browserUsed,
+        language = $language, content = if($content == '', null, $content), length = $length,
+        imageFile = if($imageFile == '', null, $imageFile)
+    :put post {id => creationDate, locationIP, browserUsed, language, content, length, imageFile}
+}
+{
+    ?[post, person, creationDate] <- [[$postId, $authorPersonId, $creationDate]]
+    :put post_hasCreator {post => person, creationDate}
+}
+{
+    ?[post, forum] <- [[$postId, $forumId]]
+    :put forum_containerOf {post => forum}
+}
+{
+    ?[message, country] <- [[$postId, $countryId]]
+    :put message_isLocatedIn {message => country}
+}
+{
+    ?[message, tag] := message = $postId, tag in $tagIds
+    :put message_hasTag {message, tag}
+}

@@ -1,0 +1,4 @@
+# dynamic/Post_isLocatedIn_Country: creationDate|src|dst
+csv[creationDate, src, dst] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[message, country] := csv[creationDate, src, dst], message = src, country = dst
+:put message_isLocatedIn {message => country}

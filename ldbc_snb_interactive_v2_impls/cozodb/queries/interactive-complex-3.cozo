@@ -1,0 +1,32 @@
+# IC3. Friends and friends of friends that have been to given countries
+#
+# :params { personId: 6597069766734, countryXName: "Angola", countryYName: "Colombia",
+#           startDate: 1275393600000, endDate: 1277812800000 }
+
+countryX[c] := *place{id: c, name: $countryXName}, *place{id: c, type: 'Country'}
+countryY[c] := *place{id: c, name: $countryYName}, *place{id: c, type: 'Country'}
+
+hop1[f] := *knows{person1: $personId, person2: f}
+friend[f] := hop1[f]
+friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
+
+foreign[f] := friend[f], *person_isLocatedIn{person: f, city}, *place_isPartOf{place: city, parent: country},
+    not countryX[country], not countryY[country]
+
+created[f, m] := foreign[f], *post_hasCreator{person: f, post: m, creationDate},
+    creationDate >= $startDate, creationDate < $endDate
+created[f, m] := foreign[f], *comment_hasCreator{person: f, comment: m, creationDate},
+    creationDate >= $startDate, creationDate < $endDate
+message[f, m, c] := created[f, m], *message_isLocatedIn{message: m, country: c}
+messageX[f, m] := message[f, m, c], countryX[c]
+messageY[f, m] := message[f, m, c], countryY[c]
+countX[f, count(m)] := messageX[f, m]
+countY[f, count(m)] := messageY[f, m]
+
+?[personId, personFirstName, personLastName, xCount, yCount, xyCount] :=
+    countX[personId, xCount], countY[personId, yCount],
+    xyCount = xCount + yCount,
+    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+:order -xyCount, personId
+:limit 20

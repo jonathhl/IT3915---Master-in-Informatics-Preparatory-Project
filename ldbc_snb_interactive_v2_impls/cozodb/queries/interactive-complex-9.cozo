@@ -1,0 +1,31 @@
+# IC9. Recent messages by friends or friends of friends
+#
+# :params { personId: 4398046511268, maxDate: 1289908800000 }
+
+hop1[f] := *knows{person1: $personId, person2: f}
+friend[f] := hop1[f]
+friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
+
+cand[messageCreationDate, messageId, personId] :=
+    friend[personId],
+    *post_hasCreator{person: personId, post: messageId, creationDate: messageCreationDate},
+    messageCreationDate < $maxDate
+cand[messageCreationDate, messageId, personId] :=
+    friend[personId],
+    *comment_hasCreator{person: personId, comment: messageId, creationDate: messageCreationDate},
+    messageCreationDate < $maxDate
+allCand[collect(e)] := cand[d, m, p], e = [-d, m, p]
+recent[messageCreationDate, messageId, personId] := allCand[l], s = sorted(l),
+    i in int_range(0, min(20, length(s))), e = get(s, i),
+    messageCreationDate = -get(e, 0), messageId = get(e, 1), personId = get(e, 2)
+
+body[m, messageContent] := recent[d, m, p], *post{id: m, content, imageFile},
+    messageContent = coalesce(content, imageFile)
+body[m, messageContent] := recent[d, m, p], *comment{id: m, content: messageContent}
+
+?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
+    recent[messageCreationDate, messageId, personId],
+    body[messageId, messageContent],
+    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+:order -messageCreationDate, messageId

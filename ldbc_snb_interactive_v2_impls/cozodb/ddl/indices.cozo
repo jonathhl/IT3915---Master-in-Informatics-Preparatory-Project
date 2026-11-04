@@ -1,0 +1,21 @@
+# Indices for lookups that do not start with the key of a relation. Cozo picks an index automatically
+# when a query binds its first column, and fills it from the existing rows when it is created,
+# so this runs after the initial load (scripts/create-indices.sh)
+
+# Lookups by name
+{::index create person:firstName {firstName}}
+{::index create place:name {name}}
+{::index create tag:name {name}}
+{::index create tagclass:name {name}}
+
+# Reverse edge directions
+{::index create place_isPartOf:parent {parent}}
+{::index create tagclass_isSubclassOf:parent {parent}}
+{::index create tag_hasType:tagclass {tagclass}}
+{::index create person_likes:message {message}}
+{::index create forum_hasMember:person {person}}
+{::index create forum_hasModerator:person {person}}
+{::index create forum_containerOf:forum {forum}}
+{::index create post_hasCreator:person {person, creationDate}}
+{::index create comment_hasCreator:person {person, creationDate}}
+{::index create comment_replyOf:parent {parent}}

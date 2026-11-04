@@ -1,0 +1,27 @@
+# IU1. Add person, with its city, interests, universities and companies.
+# studyAt and workAt are lists of [organisationId, year]
+
+{
+    ?[id, firstName, lastName, gender, birthday, creationDate, locationIP, browserUsed, speaks, email] <-
+        [[$personId, $personFirstName, $personLastName, $gender, $birthday, $creationDate,
+          $locationIP, $browserUsed, $languages, $emails]]
+    :put person {id => firstName, lastName, gender, birthday, creationDate, locationIP, browserUsed, speaks, email}
+}
+{
+    ?[person, city] <- [[$personId, $cityId]]
+    :put person_isLocatedIn {person => city}
+}
+{
+    ?[person, tag] := person = $personId, tag in $tagIds
+    :put person_hasInterest {person, tag}
+}
+{
+    ?[person, organisation, classYear] := person = $personId, s in $studyAt,
+        organisation = get(s, 0), classYear = get(s, 1)
+    :put person_studyAt {person, organisation => classYear}
+}
+{
+    ?[person, organisation, workFrom] := person = $personId, w in $workAt,
+        organisation = get(w, 0), workFrom = get(w, 1)
+    :put person_workAt {person, organisation => workFrom}
+}

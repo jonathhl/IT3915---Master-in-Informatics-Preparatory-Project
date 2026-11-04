@@ -1,0 +1,4 @@
+# IU8. Add friendship, stored in both directions
+
+?[person1, person2, creationDate] <- [[$person1Id, $person2Id, $creationDate], [$person2Id, $person1Id, $creationDate]]
+:put knows {person1, person2 => creationDate}

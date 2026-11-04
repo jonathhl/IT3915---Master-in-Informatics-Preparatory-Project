@@ -1,0 +1,4 @@
+# dynamic/Person_studyAt_University: creationDate|src|dst|classYear
+csv[creationDate, src, dst, classYear] <~ CsvReader(url: '__FILE__', types: ['Int', 'Int', 'Int', 'Int'], has_headers: false, delimiter: '|')
+?[person, organisation, classYear] := csv[creationDate, src, dst, classYear], person = src, organisation = dst
+:put person_studyAt {person, organisation => classYear}

@@ -1,0 +1,22 @@
+# IC14. Trusted connection paths
+#
+# :params { person1Id: 14, person2Id: 27 }
+#
+# :disable_magic_rewrite keeps Cozo from turning the
+# creator and friend rules back into per-row lookups
+start[p] <- [[$person1Id]]
+goal[p] <- [[$person2Id]]
+hop[s, g, route] <~ ShortestPathBFS(*knows[], start[], goal[])
+connected[x] := hop[s, g, route], !is_null(route), x = 1
+
+creator[m, p] := connected[x], *post_hasCreator{post: m, person: p}
+creator[m, p] := connected[x], *comment_hasCreator{comment: m, person: p}
+friend[a, b] := connected[x], *knows{person1: a, person2: b}
+reply[a, b, r] := connected[x], *comment_replyOf{comment: r, parent: m}, creator[r, a], creator[m, b], friend[a, b]
+interaction[x, y, r] := reply[x, y, r]
+interaction[x, y, r] := reply[y, x, r]
+total[x, y, count(r)] := interaction[x, y, r]
+weighted[a, b, w] := total[a, b, n], w = max(round(40 - sqrt(n)), 1)
+path[s, g, cost, route] <~ ShortestPathDijkstra(weighted[], start[], goal[])
+?[personIdsInPath, pathWeight] := path[s, g, pathWeight, personIdsInPath], is_finite(pathWeight)
+:disable_magic_rewrite true

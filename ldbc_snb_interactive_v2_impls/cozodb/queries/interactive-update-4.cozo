@@ -1,0 +1,14 @@
+# IU4. Add forum, with its moderator and tags
+
+{
+    ?[id, title, creationDate] <- [[$forumId, $forumTitle, $creationDate]]
+    :put forum {id => title, creationDate}
+}
+{
+    ?[forum, person] <- [[$forumId, $moderatorPersonId]]
+    :put forum_hasModerator {forum => person}
+}
+{
+    ?[forum, tag] := forum = $forumId, tag in $tagIds
+    :put forum_hasTag {forum, tag}
+}

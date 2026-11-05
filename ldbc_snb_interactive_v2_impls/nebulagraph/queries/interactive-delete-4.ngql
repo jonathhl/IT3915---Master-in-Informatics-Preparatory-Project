@@ -1,0 +1,9 @@
+// DEL 4: Remove forum and its content
+// Finds the vertices to delete; NebulaGraphCascadeDeleteOperationHandler deletes them (see interactive-delete-1.ngql).
+MATCH (forum:Forum)
+WHERE id(forum) == $forumVid
+RETURN id(forum) AS vid
+UNION
+MATCH (forum:Forum)-[:CONTAINER_OF]->(:Post)<-[:REPLY_OF*0..]-(message:Message)
+WHERE id(forum) == $forumVid
+RETURN id(message) AS vid

@@ -44,6 +44,15 @@ public final class NebulaGraphVid
         return ( typeCode << SHIFT ) | ldbcId;
     }
 
+    /**
+     * The LDBC id of a VID (the lower 56 bits). Only used by IC14, whose search works on VIDs and returns
+     * the persons of the path; reading the id property instead would cost one more query.
+     */
+    public static long ldbcId( long vid )
+    {
+        return vid & ( MAX_ID - 1 );
+    }
+
     public static List<Long> encode( long typeCode, List<Long> ldbcIds )
     {
         return ldbcIds.stream().map( id -> encode( typeCode, id ) ).collect( Collectors.toList() );

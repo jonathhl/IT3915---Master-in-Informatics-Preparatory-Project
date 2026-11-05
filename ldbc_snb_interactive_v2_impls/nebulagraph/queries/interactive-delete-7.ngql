@@ -1,0 +1,6 @@
+// DEL 7: Remove comment subthread
+// Finds the vertices to delete; NebulaGraphCascadeDeleteOperationHandler deletes them (see interactive-delete-1.ngql).
+// With 0 hops, comment is the given comment itself.
+MATCH (start:`Comment`)<-[:REPLY_OF*0..]-(comment:`Comment`)
+WHERE id(start) == $commentVid
+RETURN DISTINCT id(comment) AS vid

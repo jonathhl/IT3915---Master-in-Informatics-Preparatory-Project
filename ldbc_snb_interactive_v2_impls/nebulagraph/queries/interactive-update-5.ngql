@@ -1,0 +1,2 @@
+// INS5. Add forum membership (values are pasted into the text, see interactive-update-1.ngql)
+INSERT EDGE HAS_MEMBER(creationDate) VALUES $forumVid->$personVid:($creationDate);

@@ -1,0 +1,2 @@
+// DEL 2: Remove post like (values are pasted into the text, see interactive-update-1.ngql)
+DELETE EDGE LIKES $personVid -> $postVid;

@@ -1,0 +1,32 @@
+// Q9. Recent messages by friends or friends of friends
+/*
+:params { personId: 4398046511268, maxDate: 1289908800000 }
+*/
+// Cypher writes WITH collect(DISTINCT friend) AS friends UNWIND friends AS friend; WITH DISTINCT friend gives
+// the same rows. The friends can have millions of messages (about 3 million on SF3), and building the full result
+// rows for all of them before sorting ran out of memory, so the messages are sorted and cut to 20 first, and the
+// other columns are only read for those 20 (the same result as sorting the full rows).
+MATCH (root:Person)-[:KNOWS*1..2]-(friend:Person)
+WHERE id(root) == $personVid
+  AND id(friend) <> id(root)
+WITH DISTINCT friend
+MATCH (friend)<-[:HAS_CREATOR]-(message:Message)
+WHERE message.Message.creationDate < $maxDate
+WITH friend, message,
+     message.Message.creationDate AS commentOrPostCreationDate,
+     message.Message.id AS commentOrPostId
+// ORDER BY accepts only column aliases: commentOrPostId is message.id (Cypher sorts by message.id)
+ORDER BY
+    commentOrPostCreationDate DESC,
+    commentOrPostId ASC
+LIMIT 20
+RETURN
+    friend.Person.id AS personId,
+    friend.Person.firstName AS personFirstName,
+    friend.Person.lastName AS personLastName,
+    commentOrPostId,
+    coalesce(message.Message.content, message.Post.imageFile) AS commentOrPostContent,
+    commentOrPostCreationDate
+ORDER BY
+    commentOrPostCreationDate DESC,
+    commentOrPostId ASC

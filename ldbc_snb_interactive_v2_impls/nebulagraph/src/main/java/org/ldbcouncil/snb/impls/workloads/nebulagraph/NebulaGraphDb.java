@@ -2,19 +2,21 @@ package org.ldbcouncil.snb.impls.workloads.nebulagraph;
 
 import com.vesoft.nebula.client.graph.data.ResultSet;
 import org.ldbcouncil.snb.driver.DbException;
+import org.ldbcouncil.snb.driver.ResultReporter;
 import org.ldbcouncil.snb.driver.control.LoggingService;
 import org.ldbcouncil.snb.driver.workloads.interactive.queries.*;
 import org.ldbcouncil.snb.impls.workloads.QueryType;
 import org.ldbcouncil.snb.impls.workloads.db.BaseDb;
+import org.ldbcouncil.snb.impls.workloads.operationhandlers.ListOperationHandler;
 import org.ldbcouncil.snb.impls.workloads.nebulagraph.NebulaGraphQueryStore.Parameters;
+import org.ldbcouncil.snb.impls.workloads.nebulagraph.NebulaGraphQueryStore.Rows;
+import org.ldbcouncil.snb.impls.workloads.nebulagraph.operationhandlers.NebulaGraphCascadeDeleteOperationHandler;
 import org.ldbcouncil.snb.impls.workloads.nebulagraph.operationhandlers.NebulaGraphListOperationHandler;
 import org.ldbcouncil.snb.impls.workloads.nebulagraph.operationhandlers.NebulaGraphSingletonOperationHandler;
 import org.ldbcouncil.snb.impls.workloads.nebulagraph.operationhandlers.NebulaGraphUpdateOperationHandler;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import static org.ldbcouncil.snb.impls.workloads.nebulagraph.converter.NebulaGraphConverter.*;
 
@@ -24,7 +26,10 @@ import static org.ldbcouncil.snb.impls.workloads.nebulagraph.converter.NebulaGra
  *
  * Differences from CypherDb:
  *   - parameters additionally contain the VIDs of the LDBC ids (personId -> personVid, see NebulaGraphQueryStore)
- *   - inserts and deletes also use server-side parameters (Cypher's deletes use string substitution)
+ *   - inserts and deletes paste all values into the query text (NebulaGraphQueryStore.substitute), because
+ *     NebulaGraph rejects server-side parameters as VIDs in INSERT and DELETE (Cypher does this for its deletes)
+ *   - DEL 1, 4, 6, 7 first find the vertices and then delete them (NebulaGraphCascadeDeleteOperationHandler)
+ *   - IC14 runs a bidirectional Dijkstra in the client (NebulaGraphTrustedConnectionPaths), like JanusGraph
  *   - results are NebulaGraph values, read with the helpers in NebulaGraphConverter
  */
 public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
@@ -508,7 +513,8 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         }
     }
 
-    public static class InteractiveQuery14a extends NebulaGraphListOperationHandler<LdbcQuery14a, LdbcQuery14Result>
+    /** IC14: bidirectional Dijkstra in the client, see NebulaGraphTrustedConnectionPaths */
+    public static class InteractiveQuery14a implements ListOperationHandler<LdbcQuery14Result, LdbcQuery14a, NebulaGraphDbConnectionState>
     {
         @Override
         public String getQueryString( NebulaGraphDbConnectionState state, LdbcQuery14a operation )
@@ -517,23 +523,20 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         }
 
         @Override
-        public Map<String, Object> getParameters( NebulaGraphDbConnectionState state, LdbcQuery14a operation )
+        public void executeOperation( LdbcQuery14a operation, NebulaGraphDbConnectionState state,
+                                      ResultReporter resultReporter ) throws DbException
         {
-            return state.getQueryStore().getQuery14Map( operation );
-        }
-
-        @Override
-        public LdbcQuery14Result toResult( ResultSet.Record record ) throws DbException
-        {
-            final List<Long> personIdsInPath = asLongList( record.get( 0 ) );
-            final long pathWeight = asLong( record.get( 1 ) );
-            return new LdbcQuery14Result(
-                    personIdsInPath,
-                    pathWeight );
+            final String query = getQueryString( state, operation );
+            state.logQuery( operation.getClass().getSimpleName(), query );
+            final List<LdbcQuery14Result> results = NebulaGraphTrustedConnectionPaths.find( state, query,
+                    NebulaGraphVid.person( operation.getPerson1IdQ14StartNode() ),
+                    NebulaGraphVid.person( operation.getPerson2IdQ14EndNode() ) );
+            resultReporter.report( results.size(), results, operation );
         }
     }
 
-    public static class InteractiveQuery14b extends NebulaGraphListOperationHandler<LdbcQuery14b, LdbcQuery14Result>
+    /** IC14: bidirectional Dijkstra in the client, see NebulaGraphTrustedConnectionPaths */
+    public static class InteractiveQuery14b implements ListOperationHandler<LdbcQuery14Result, LdbcQuery14b, NebulaGraphDbConnectionState>
     {
         @Override
         public String getQueryString( NebulaGraphDbConnectionState state, LdbcQuery14b operation )
@@ -542,19 +545,15 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         }
 
         @Override
-        public Map<String, Object> getParameters( NebulaGraphDbConnectionState state, LdbcQuery14b operation )
+        public void executeOperation( LdbcQuery14b operation, NebulaGraphDbConnectionState state,
+                                      ResultReporter resultReporter ) throws DbException
         {
-            return state.getQueryStore().getQuery14Map( operation );
-        }
-
-        @Override
-        public LdbcQuery14Result toResult( ResultSet.Record record ) throws DbException
-        {
-            final List<Long> personIdsInPath = asLongList( record.get( 0 ) );
-            final long pathWeight = asLong( record.get( 1 ) );
-            return new LdbcQuery14Result(
-                    personIdsInPath,
-                    pathWeight );
+            final String query = getQueryString( state, operation );
+            state.logQuery( operation.getClass().getSimpleName(), query );
+            final List<LdbcQuery14Result> results = NebulaGraphTrustedConnectionPaths.find( state, query,
+                    NebulaGraphVid.person( operation.getPerson1IdQ14StartNode() ),
+                    NebulaGraphVid.person( operation.getPerson2IdQ14EndNode() ) );
+            resultReporter.report( results.size(), results, operation );
         }
     }
 
@@ -798,6 +797,22 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
 
     // Interactive inserts
 
+    /** HAS_TAG edges from a forum or message to the tags, for the $hasTagRows placeholder of an insert */
+    static Rows hasTagRows( long sourceVid, List<Long> tagIds, long creationDate )
+    {
+        final Rows rows = new Rows();
+        for ( long tagId : tagIds )
+        {
+            rows.edge( sourceVid, NebulaGraphVid.tag( tagId ), creationDate );
+        }
+        return rows;
+    }
+
+    static String emptyToNull( String value )
+    {
+        return value == null || value.isEmpty() ? null : value;
+    }
+
     public static class Insert1AddPerson extends NebulaGraphUpdateOperationHandler<LdbcInsert1AddPerson>
     {
         @Override
@@ -809,13 +824,27 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         @Override
         public Map<String, Object> getParameters( LdbcInsert1AddPerson operation )
         {
-            // [organisation VID, year] pairs, like Cypher's [organisation id, year]
-            final List<List<Long>> universities = operation.getStudyAt().stream()
-                    .map( u -> Arrays.asList( NebulaGraphVid.organisation( u.getOrganizationId() ), (long) u.getYear() ) )
-                    .collect( Collectors.toList() );
-            final List<List<Long>> companies = operation.getWorkAt().stream()
-                    .map( c -> Arrays.asList( NebulaGraphVid.organisation( c.getOrganizationId() ), (long) c.getYear() ) )
-                    .collect( Collectors.toList() );
+            // The list parameters become edge rows of the INSERT EDGE statements (see interactive-update-1.ngql).
+            // The new edges get the person's creationDate, like the edges in the LDBC data set.
+            final long personVid = NebulaGraphVid.person( operation.getPersonId() );
+            final long creationDate = operation.getCreationDate().getTime();
+            final Rows hasInterestRows = new Rows();
+            for ( long tagId : operation.getTagIds() )
+            {
+                hasInterestRows.edge( personVid, NebulaGraphVid.tag( tagId ), creationDate );
+            }
+            final Rows studyAtRows = new Rows();
+            for ( LdbcInsert1AddPerson.Organization university : operation.getStudyAt() )
+            {
+                studyAtRows.edge( personVid, NebulaGraphVid.organisation( university.getOrganizationId() ),
+                        creationDate, (long) university.getYear() );
+            }
+            final Rows workAtRows = new Rows();
+            for ( LdbcInsert1AddPerson.Organization company : operation.getWorkAt() )
+            {
+                workAtRows.edge( personVid, NebulaGraphVid.organisation( company.getOrganizationId() ),
+                        creationDate, (long) company.getYear() );
+            }
             return new Parameters()
                     .putId( LdbcInsert1AddPerson.PERSON_ID, NebulaGraphVid.PERSON, operation.getPersonId() )
                     .put( LdbcInsert1AddPerson.PERSON_FIRST_NAME, operation.getPersonFirstName() )
@@ -828,14 +857,20 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
                     .putId( LdbcInsert1AddPerson.CITY_ID, NebulaGraphVid.PLACE, operation.getCityId() )
                     .put( LdbcInsert1AddPerson.LANGUAGES, operation.getLanguages() )
                     .put( LdbcInsert1AddPerson.EMAILS, operation.getEmails() )
-                    // Person.speaks and Person.email are stored as ';'-joined strings (as in the loaded CSV files)
-                    .put( "speaks", String.join( ";", operation.getLanguages() ) )
-                    .put( "email", String.join( ";", operation.getEmails() ) )
+                    // Person.speaks and Person.email are stored as ';'-joined strings (as in the loaded CSV files,
+                    // where an empty list is an empty value and loaded as NULL)
+                    .put( "speaks", joinedOrNull( operation.getLanguages() ) )
+                    .put( "email", joinedOrNull( operation.getEmails() ) )
                     .put( LdbcInsert1AddPerson.TAG_IDS, operation.getTagIds() )
-                    .put( "tagVids", NebulaGraphVid.tags( operation.getTagIds() ) )
-                    .put( LdbcInsert1AddPerson.STUDY_AT, universities )
-                    .put( LdbcInsert1AddPerson.WORK_AT, companies )
+                    .put( "hasInterestRows", hasInterestRows )
+                    .put( "studyAtRows", studyAtRows )
+                    .put( "workAtRows", workAtRows )
                     .build();
+        }
+
+        private static String joinedOrNull( List<String> values )
+        {
+            return values.isEmpty() ? null : String.join( ";", values );
         }
     }
 
@@ -894,7 +929,8 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
                     .put( LdbcInsert4AddForum.CREATION_DATE, operation.getCreationDate().getTime() )
                     .putId( LdbcInsert4AddForum.MODERATOR_PERSON_ID, NebulaGraphVid.PERSON, operation.getModeratorPersonId() )
                     .put( LdbcInsert4AddForum.TAG_IDS, operation.getTagIds() )
-                    .put( "tagVids", NebulaGraphVid.tags( operation.getTagIds() ) )
+                    .put( "hasTagRows", hasTagRows( NebulaGraphVid.forum( operation.getForumId() ), operation.getTagIds(),
+                            operation.getCreationDate().getTime() ) )
                     .build();
         }
     }
@@ -931,18 +967,20 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         {
             return new Parameters()
                     .putId( LdbcInsert6AddPost.POST_ID, NebulaGraphVid.MESSAGE, operation.getPostId() )
-                    .put( LdbcInsert6AddPost.IMAGE_FILE, operation.getImageFile() )
+                    // empty imageFile/content stored as NULL, like Cypher's CASE $imageFile WHEN '' THEN NULL ...
+                    .put( LdbcInsert6AddPost.IMAGE_FILE, emptyToNull( operation.getImageFile() ) )
                     .put( LdbcInsert6AddPost.CREATION_DATE, operation.getCreationDate().getTime() )
                     .put( LdbcInsert6AddPost.LOCATION_IP, operation.getLocationIp() )
                     .put( LdbcInsert6AddPost.BROWSER_USED, operation.getBrowserUsed() )
                     .put( LdbcInsert6AddPost.LANGUAGE, operation.getLanguage() )
-                    .put( LdbcInsert6AddPost.CONTENT, operation.getContent() )
+                    .put( LdbcInsert6AddPost.CONTENT, emptyToNull( operation.getContent() ) )
                     .put( LdbcInsert6AddPost.LENGTH, operation.getLength() )
                     .putId( LdbcInsert6AddPost.AUTHOR_PERSON_ID, NebulaGraphVid.PERSON, operation.getAuthorPersonId() )
                     .putId( LdbcInsert6AddPost.FORUM_ID, NebulaGraphVid.FORUM, operation.getForumId() )
                     .putId( LdbcInsert6AddPost.COUNTRY_ID, NebulaGraphVid.PLACE, operation.getCountryId() )
                     .put( LdbcInsert6AddPost.TAG_IDS, operation.getTagIds() )
-                    .put( "tagVids", NebulaGraphVid.tags( operation.getTagIds() ) )
+                    .put( "hasTagRows", hasTagRows( NebulaGraphVid.message( operation.getPostId() ), operation.getTagIds(),
+                            operation.getCreationDate().getTime() ) )
                     .build();
         }
     }
@@ -976,7 +1014,8 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
                     .put( LdbcInsert7AddComment.REPLY_TO_COMMENT_ID, operation.getReplyToCommentId() )
                     .putId( "replyToMessageId", NebulaGraphVid.MESSAGE, replyToMessageId )
                     .put( LdbcInsert7AddComment.TAG_IDS, operation.getTagIds() )
-                    .put( "tagVids", NebulaGraphVid.tags( operation.getTagIds() ) )
+                    .put( "hasTagRows", hasTagRows( NebulaGraphVid.message( operation.getCommentId() ), operation.getTagIds(),
+                            operation.getCreationDate().getTime() ) )
                     .build();
         }
     }
@@ -1002,7 +1041,7 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
 
     // Interactive deletes
 
-    public static class Delete1RemovePerson extends NebulaGraphUpdateOperationHandler<LdbcDelete1RemovePerson>
+    public static class Delete1RemovePerson extends NebulaGraphCascadeDeleteOperationHandler<LdbcDelete1RemovePerson>
     {
         @Override
         public String getQueryString( NebulaGraphDbConnectionState state, LdbcDelete1RemovePerson operation )
@@ -1055,7 +1094,7 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         }
     }
 
-    public static class Delete4RemoveForum extends NebulaGraphUpdateOperationHandler<LdbcDelete4RemoveForum>
+    public static class Delete4RemoveForum extends NebulaGraphCascadeDeleteOperationHandler<LdbcDelete4RemoveForum>
     {
         @Override
         public String getQueryString( NebulaGraphDbConnectionState state, LdbcDelete4RemoveForum operation )
@@ -1090,7 +1129,7 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         }
     }
 
-    public static class Delete6RemovePostThread extends NebulaGraphUpdateOperationHandler<LdbcDelete6RemovePostThread>
+    public static class Delete6RemovePostThread extends NebulaGraphCascadeDeleteOperationHandler<LdbcDelete6RemovePostThread>
     {
         @Override
         public String getQueryString( NebulaGraphDbConnectionState state, LdbcDelete6RemovePostThread operation )
@@ -1107,7 +1146,7 @@ public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>
         }
     }
 
-    public static class Delete7RemoveCommentSubthread extends NebulaGraphUpdateOperationHandler<LdbcDelete7RemoveCommentSubthread>
+    public static class Delete7RemoveCommentSubthread extends NebulaGraphCascadeDeleteOperationHandler<LdbcDelete7RemoveCommentSubthread>
     {
         @Override
         public String getQueryString( NebulaGraphDbConnectionState state, LdbcDelete7RemoveCommentSubthread operation )

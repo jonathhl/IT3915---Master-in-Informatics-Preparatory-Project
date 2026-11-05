@@ -1,10 +1,16 @@
 package org.ldbcouncil.snb.impls.workloads.nebulagraph;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.ldbcouncil.snb.driver.DbException;
 import org.ldbcouncil.snb.driver.workloads.interactive.queries.*;
@@ -78,6 +84,144 @@ public class NebulaGraphQueryStore extends QueryStore
         {
             return map;
         }
+    }
+
+    // Writes: values pasted into the query text
+
+    private static final Pattern PLACEHOLDER = Pattern.compile( "\\$([A-Za-z_][A-Za-z0-9_]*)" );
+
+    /**
+     * The rows of an INSERT EDGE ... VALUES list for a list parameter (e.g. one HAS_TAG edge per tag id), used as
+     * the value of a $...Rows placeholder. A statement whose Rows are empty is left out by substitute(), because
+     * INSERT needs at least one row.
+     */
+    public static class Rows
+    {
+        private final List<String> rows = new ArrayList<>();
+
+        /** adds the row srcVid->dstVid:(properties...) */
+        public Rows edge( long srcVid, long dstVid, Object... properties )
+        {
+            rows.add( srcVid + "->" + dstVid + ":(" +
+                    Arrays.stream( properties ).map( NebulaGraphQueryStore::literal ).collect( Collectors.joining( ", " ) ) + ")" );
+            return this;
+        }
+
+        public boolean isEmpty()
+        {
+            return rows.isEmpty();
+        }
+
+        @Override
+        public String toString()
+        {
+            return String.join( ", ", rows );
+        }
+    }
+
+    /**
+     * Pastes the values into a write query (inserts and deletes), because NebulaGraph does not accept server-side
+     * parameters as VIDs in INSERT and DELETE. Like Cypher's deletes (QueryStore.prepare), all values are pasted,
+     * not only the VIDs.
+     *
+     * Every $name in the query is replaced by literal(values.get(name)); unlike QueryStore.prepare, a name is only
+     * replaced as a whole word, so $email does not change $emails. Comments are removed first, and the query is
+     * split into its statements at ';' (so the query files must not contain ';' or '//' inside string literals).
+     * A statement that uses an empty Rows value is left out. The statements are joined again with ';' and are
+     * sent as one request; NebulaGraph runs them one after the other.
+     *
+     * @throws IllegalArgumentException if the query uses a name that is not in values
+     */
+    public static String substitute( String query, Map<String, Object> values )
+    {
+        final String withoutComments = query
+                .replaceAll( "(?s)/\\*.*?\\*/", " " )
+                .replaceAll( "//[^\\n]*", " " );
+        final List<String> statements = new ArrayList<>();
+        for ( String statement : withoutComments.split( ";" ) )
+        {
+            if ( statement.trim().isEmpty() )
+            {
+                continue;
+            }
+            final Matcher matcher = PLACEHOLDER.matcher( statement );
+            final StringBuffer result = new StringBuffer();
+            boolean skip = false;
+            while ( matcher.find() )
+            {
+                final String name = matcher.group( 1 );
+                if ( !values.containsKey( name ) )
+                {
+                    throw new IllegalArgumentException( "No value for $" + name + " in query: " + query );
+                }
+                final Object value = values.get( name );
+                if ( value instanceof Rows && ( (Rows) value ).isEmpty() )
+                {
+                    skip = true;
+                    break;
+                }
+                matcher.appendReplacement( result, Matcher.quoteReplacement( literal( value ) ) );
+            }
+            if ( !skip )
+            {
+                matcher.appendTail( result );
+                statements.add( result.toString().trim() );
+            }
+        }
+        return String.join( ";\n", statements );
+    }
+
+    /** A value as an nGQL literal: NULL, a number, a boolean, a "..." string, a [...] list, or the text of Rows. */
+    public static String literal( Object value )
+    {
+        if ( value == null )
+        {
+            return "NULL";
+        }
+        if ( value instanceof Long || value instanceof Integer || value instanceof Boolean || value instanceof Rows )
+        {
+            return value.toString();
+        }
+        if ( value instanceof String )
+        {
+            return quote( (String) value );
+        }
+        if ( value instanceof List )
+        {
+            return ( (List<?>) value ).stream().map( NebulaGraphQueryStore::literal )
+                    .collect( Collectors.joining( ", ", "[", "]" ) );
+        }
+        throw new IllegalArgumentException( "Cannot write " + value.getClass().getName() + " as an nGQL literal: " + value );
+    }
+
+    /** "..." string literal; backslash, double quote and line breaks are escaped */
+    private static String quote( String value )
+    {
+        final StringBuilder result = new StringBuilder( value.length() + 2 ).append( '"' );
+        for ( char c : value.toCharArray() )
+        {
+            switch ( c )
+            {
+            case '\\':
+                result.append( "\\\\" );
+                break;
+            case '"':
+                result.append( "\\\"" );
+                break;
+            case '\n':
+                result.append( "\\n" );
+                break;
+            case '\r':
+                result.append( "\\r" );
+                break;
+            case '\t':
+                result.append( "\\t" );
+                break;
+            default:
+                result.append( c );
+            }
+        }
+        return result.append( '"' ).toString();
     }
 
     // Complex queries

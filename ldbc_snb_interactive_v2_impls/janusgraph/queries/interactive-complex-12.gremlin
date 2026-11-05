@@ -12,7 +12,7 @@ tags.addAll(g.V().has('Tag', 'name', tagClassName).toList())
 
 g.V().has('Person', 'ldbcId', personId).
   both('KNOWS').as('friend').
-  in('HAS_CREATOR').hasLabel('Comment').as('comment').
+  in('HAS_CREATOR').as('comment').
   out('REPLY_OF').hasLabel('Post').
   out('HAS_TAG').is(within(tags)).as('tag').
   select('friend', 'comment', 'tag').

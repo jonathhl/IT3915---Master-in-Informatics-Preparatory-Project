@@ -24,7 +24,7 @@ export JANUSGRAPH_DOCKER_USER="$(id -u):$(id -g)"
 
 export JANUSGRAPH_PORT=${JANUSGRAPH_PORT:-8182}
 # JVM heap of the server; BerkeleyDB uses 65% of it as its cache by default. Set this to fit the VM.
-export JANUSGRAPH_HEAP_SIZE=${JANUSGRAPH_HEAP_SIZE:-4g}
+export JANUSGRAPH_HEAP_SIZE=${JANUSGRAPH_HEAP_SIZE:-100g}
 # maximum run time of one query in ms (the image default of 30 s is too low for complex queries on larger SFs)
 export JANUSGRAPH_EVALUATION_TIMEOUT=${JANUSGRAPH_EVALUATION_TIMEOUT:-600000}
 # how long start.sh waits for the server before giving up, in seconds

@@ -1,0 +1,18 @@
+// Q2. Recent messages by your friends
+/*
+:params { personId: 10995116278009, maxDate: 1287230400000 }
+*/
+MATCH (p:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(message:Message)
+WHERE id(p) == $personVid
+  AND message.Message.creationDate < $maxDate
+RETURN
+    friend.Person.id AS personId,
+    friend.Person.firstName AS personFirstName,
+    friend.Person.lastName AS personLastName,
+    message.Message.id AS postOrCommentId,
+    coalesce(message.Message.content, message.Post.imageFile) AS postOrCommentContent,
+    message.Message.creationDate AS postOrCommentCreationDate
+ORDER BY
+    postOrCommentCreationDate DESC,
+    postOrCommentId ASC
+LIMIT 20

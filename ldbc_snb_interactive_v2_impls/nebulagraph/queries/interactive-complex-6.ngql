@@ -1,0 +1,34 @@
+// Q6. Tag co-occurrence
+/*
+:params {
+  personId: 4398046511333,
+  tagName: "Carl_Gustaf_Emil_Mannerheim"
+}
+*/
+MATCH (knownTag:`Tag` {name: $tagName})
+WITH id(knownTag) AS knownTagVid
+
+MATCH (person:Person)-[:KNOWS*1..2]-(friend:Person)
+WHERE id(person) == $personVid
+  AND id(person) <> id(friend)
+WITH
+    knownTagVid,
+    collect(DISTINCT friend) AS friends
+    // NebulaGraph plans each comma-separated pattern as a separate traversal and joins them afterwards; a pattern
+    // that does not start from an already bound vertex then expands far too much (this ran out of memory).
+    // So the patterns are written as one chained path, or as separate MATCH clauses that continue from bound vertices.
+UNWIND friends AS f
+    MATCH (f)<-[:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(t:`Tag`)
+    WHERE id(t) == knownTagVid
+    MATCH (post)-[:HAS_TAG]->(otherTag:`Tag`)
+    WHERE id(otherTag) <> knownTagVid
+    WITH
+        otherTag.`Tag`.name AS tagName,
+        count(post) AS postCount
+RETURN
+    tagName,
+    postCount
+ORDER BY
+    postCount DESC,
+    tagName ASC
+LIMIT 10

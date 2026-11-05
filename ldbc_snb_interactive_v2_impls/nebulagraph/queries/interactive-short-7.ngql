@@ -1,0 +1,19 @@
+// IS7. Replies of a message
+/*
+:params { messageId: 206158432794 }
+*/
+MATCH (m:Message)<-[:REPLY_OF]-(c:`Comment`)-[:HAS_CREATOR]->(p:Person)
+WHERE id(m) == $messageVid
+OPTIONAL MATCH (m)-[:HAS_CREATOR]->(a:Person)-[r:KNOWS]-(p)
+RETURN
+    c.Message.id AS commentId,
+    c.Message.content AS commentContent,
+    c.Message.creationDate AS commentCreationDate,
+    p.Person.id AS replyAuthorId,
+    p.Person.firstName AS replyAuthorFirstName,
+    p.Person.lastName AS replyAuthorLastName,
+    CASE
+        WHEN r IS NULL THEN false
+        ELSE true
+    END AS replyAuthorKnowsOriginalMessageAuthor
+ORDER BY commentCreationDate DESC, replyAuthorId

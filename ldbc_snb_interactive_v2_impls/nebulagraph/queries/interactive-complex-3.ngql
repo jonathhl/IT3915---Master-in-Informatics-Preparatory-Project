@@ -1,0 +1,48 @@
+// Q3. Friends and friends of friends that have been to given countries
+/*
+:params {
+  personId: 6597069766734,
+  countryXName: "Angola",
+  countryYName: "Colombia",
+  startDate: 1275393600000,
+  endDate: 1277812800000
+}
+*/
+// Countries are found by name through the index on Place(name). With several labels, NebulaGraph applies the
+// property map to the last one, so it is written (:Country:Place {name: ...}).
+// Vertices are compared by their VID (id(...)), and the cities are reached from the two countries, because
+// NebulaGraph needs a known start vertex for every MATCH.
+MATCH (countryX:Country:Place {name: $countryXName}),
+      (countryY:Country:Place {name: $countryYName}),
+      (person:Person)
+WHERE id(person) == $personVid
+WITH person, countryX, countryY
+LIMIT 1
+MATCH (countryX)<-[:IS_PART_OF]-(cityX:City)
+WITH person, countryX, countryY, collect(id(cityX)) AS citiesX
+MATCH (countryY)<-[:IS_PART_OF]-(cityY:City)
+WITH person, countryX, countryY, citiesX + collect(id(cityY)) AS cities
+MATCH (person)-[:KNOWS*1..2]-(friend:Person)-[:IS_LOCATED_IN]->(city:City)
+WHERE id(person) <> id(friend) AND NOT id(city) IN cities
+WITH DISTINCT friend, countryX, countryY
+// NebulaGraph plans each comma-separated pattern as a separate traversal and joins them afterwards; a pattern
+// that does not start from an already bound vertex then expands far too much (this ran out of memory).
+// So the patterns are written as one chained path, or as separate MATCH clauses that continue from bound vertices.
+MATCH (friend)<-[:HAS_CREATOR]-(message:Message)-[:IS_LOCATED_IN]->(country:Country)
+// Cypher writes $endDate > message.creationDate >= $startDate; NebulaGraph does not support chained comparisons
+WHERE message.Message.creationDate >= $startDate
+  AND message.Message.creationDate < $endDate
+  AND id(country) IN [id(countryX), id(countryY)]
+WITH friend,
+     CASE WHEN id(country) == id(countryX) THEN 1 ELSE 0 END AS messageX,
+     CASE WHEN id(country) == id(countryY) THEN 1 ELSE 0 END AS messageY
+WITH friend, sum(messageX) AS xCount, sum(messageY) AS yCount
+WHERE xCount > 0 AND yCount > 0
+RETURN friend.Person.id AS friendId,
+       friend.Person.firstName AS friendFirstName,
+       friend.Person.lastName AS friendLastName,
+       xCount,
+       yCount,
+       xCount + yCount AS xyCount
+ORDER BY xyCount DESC, friendId ASC
+LIMIT 20

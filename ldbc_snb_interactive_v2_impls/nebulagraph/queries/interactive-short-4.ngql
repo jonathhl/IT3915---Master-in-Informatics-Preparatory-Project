@@ -1,0 +1,9 @@
+// IS4. Content of a message
+/*
+:params { messageId: 206158431836 }
+*/
+MATCH (m:Message)
+WHERE id(m) == $messageVid
+RETURN
+    m.Message.creationDate AS messageCreationDate,
+    coalesce(m.Message.content, m.Post.imageFile) AS messageContent

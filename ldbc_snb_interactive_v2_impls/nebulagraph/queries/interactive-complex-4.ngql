@@ -1,0 +1,27 @@
+// Q4. New topics
+/*
+:params {
+  personId: 4398046511333,
+  startDate: 1275350400000,
+  endDate: 1277856000000
+}
+*/
+// one chained path instead of Cypher's two comma-separated patterns (see IC6 for why)
+MATCH (person:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(postTag:`Tag`)
+WHERE id(person) == $personVid
+WITH DISTINCT postTag, post
+WITH postTag,
+     // Cypher writes $endDate > post.creationDate >= $startDate; NebulaGraph does not support chained comparisons
+     CASE
+       WHEN post.Message.creationDate >= $startDate AND post.Message.creationDate < $endDate THEN 1
+       ELSE 0
+     END AS valid,
+     CASE
+       WHEN post.Message.creationDate < $startDate THEN 1
+       ELSE 0
+     END AS inValid
+WITH postTag, sum(valid) AS postCount, sum(inValid) AS inValidPostCount
+WHERE postCount > 0 AND inValidPostCount == 0
+RETURN postTag.`Tag`.name AS tagName, postCount
+ORDER BY postCount DESC, tagName ASC
+LIMIT 10

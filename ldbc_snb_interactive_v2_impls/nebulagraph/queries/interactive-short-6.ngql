@@ -1,0 +1,12 @@
+// IS6. Forum of a message
+/*
+:params { messageId: 206158431836 }
+*/
+MATCH (m:Message)-[:REPLY_OF*0..]->(p:Post)<-[:CONTAINER_OF]-(f:Forum)-[:HAS_MODERATOR]->(mod:Person)
+WHERE id(m) == $messageVid
+RETURN
+    f.Forum.id AS forumId,
+    f.Forum.title AS forumTitle,
+    mod.Person.id AS moderatorId,
+    mod.Person.firstName AS moderatorFirstName,
+    mod.Person.lastName AS moderatorLastName

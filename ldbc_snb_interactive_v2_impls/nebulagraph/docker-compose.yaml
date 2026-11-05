@@ -13,6 +13,7 @@
 #   - logs go to stderr (docker logs) instead of log files
 #   - only graphd is published to the host, on 127.0.0.1 (authentication is disabled in the images)
 #   - shorter health check interval, so start.sh does not wait 30 s per check
+#   - a memory limit for graphd, so its memory tracker can cancel runaway queries
 
 name: ${NEBULA_PROJECT_NAME}
 
@@ -85,6 +86,8 @@ services:
     <<: *common
     image: docker.io/vesoft/nebula-graphd:${NEBULA_VERSION}
     container_name: ${NEBULA_PROJECT_NAME}-graphd
+    # graphd's memory tracker cancels queries above 80 % of this limit (see NEBULA_GRAPHD_MEMORY in scripts/vars.sh)
+    mem_limit: ${NEBULA_GRAPHD_MEMORY}
     command:
       - --meta_server_addrs=metad:9559
       - --port=9669

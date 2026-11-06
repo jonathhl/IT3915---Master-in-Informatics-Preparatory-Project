@@ -34,7 +34,10 @@ export NEBULA_ROCKSDB_BLOCK_CACHE=${NEBULA_ROCKSDB_BLOCK_CACHE:-4096}
 # Memory limit of the graphd container. graphd's memory tracker reads this limit and cancels a query with a memory
 # error once graphd would use more than 80 % of it. Without a limit the tracker cannot work, and one runaway query
 # used 224 GiB of the VM's memory during testing.
-export NEBULA_GRAPHD_MEMORY=${NEBULA_GRAPHD_MEMORY:-32g}
+# graphd may use at most 256 GiB of the VM's 376 GiB; queries are cancelled at about 205 GiB (80 %). The other 20 % are
+# for graphd's memory that the tracker does not count, so a large query fails with an error instead of the kernel
+# killing graphd for exceeding the container limit.
+export NEBULA_GRAPHD_MEMORY=${NEBULA_GRAPHD_MEMORY:-246g}
 # Timeout of one RPC from graphd to storaged in ms (image default 60000). Raise it if large complex queries time out.
 export NEBULA_STORAGE_CLIENT_TIMEOUT_MS=${NEBULA_STORAGE_CLIENT_TIMEOUT_MS:-600000}
 # how long start.sh waits for the services before giving up, in seconds

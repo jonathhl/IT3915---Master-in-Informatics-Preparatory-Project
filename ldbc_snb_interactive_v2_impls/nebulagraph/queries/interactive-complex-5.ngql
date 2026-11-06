@@ -11,14 +11,16 @@ WHERE id(person) == $personVid
 WITH DISTINCT otherPerson
 MATCH (otherPerson)<-[membership:HAS_MEMBER]-(forum:Forum)
 WHERE membership.creationDate > $minDate
-WITH forum, collect(otherPerson) AS otherPersons
+WITH forum, collect(id(otherPerson)) AS otherPersonVids
 // Cypher filters this OPTIONAL MATCH with WHERE otherPerson2 IN otherPersons. NebulaGraph does not support WHERE
 // in OPTIONAL MATCH, so all posts of the forum are matched and only those by one of otherPersons are counted
 // (count ignores NULL); forums without such posts keep postCount 0, as in Cypher.
 // The pattern is written from the bound forum, so NebulaGraph starts the traversal there (see IC6 for why).
-OPTIONAL MATCH (forum)-[:CONTAINER_OF]->(post:Post)-[:HAS_CREATOR]->(otherPerson2:Person)
+// The post has no variable or label: CONTAINER_OF always points to a Post, and NebulaGraph does not read a vertex in
+// the middle of a path that has neither. Persons are compared by VID, which is cheaper than comparing whole vertices.
+OPTIONAL MATCH (forum)-[:CONTAINER_OF]->()-[:HAS_CREATOR]->(otherPerson2:Person)
 WITH forum,
-     count(CASE WHEN otherPerson2 IN otherPersons THEN post ELSE null END) AS postCount
+     count(CASE WHEN id(otherPerson2) IN otherPersonVids THEN 1 ELSE null END) AS postCount
 WITH forum.Forum.title AS forumName, postCount, forum.Forum.id AS forumId
 ORDER BY
     postCount DESC,

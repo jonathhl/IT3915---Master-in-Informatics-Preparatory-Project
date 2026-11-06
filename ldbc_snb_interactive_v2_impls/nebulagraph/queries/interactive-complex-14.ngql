@@ -14,6 +14,8 @@
 MATCH (person:Person)-[:KNOWS]-(friend:Person)
 WHERE id(person) == $personVid
 WITH person, collect(id(friend)) AS friends
-MATCH (person)<-[:HAS_CREATOR]-(:Message)-[:REPLY_OF]-(:Message)-[:HAS_CREATOR]->(other:Person)
+// The messages have no label: HAS_CREATOR and REPLY_OF only connect messages, and NebulaGraph does not read a vertex
+// in the middle of a path that has no variable or label.
+MATCH (person)<-[:HAS_CREATOR]-()-[:REPLY_OF]-()-[:HAS_CREATOR]->(other:Person)
 WHERE id(other) IN friends
 RETURN id(other) AS friendVid, count(*) AS interactions

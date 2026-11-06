@@ -10,8 +10,10 @@ MATCH (root:Person)-[:KNOWS*1..2]-(friend:Person)
 WHERE id(root) == $personVid
   AND id(friend) <> id(root)
 WITH DISTINCT friend
-MATCH (friend)<-[:HAS_CREATOR]-(message:Message)
-WHERE message.Message.creationDate < $maxDate
+// Cypher filters on message.creationDate. The HAS_CREATOR edge has the same date as its message, and a filter on an
+// edge property runs in storaged, so messages that are too new are never read (see IC2).
+MATCH (friend)<-[hasCreator:HAS_CREATOR]-(message:Message)
+WHERE hasCreator.creationDate < $maxDate
 WITH friend, message,
      message.Message.creationDate AS commentOrPostCreationDate,
      message.Message.id AS commentOrPostId

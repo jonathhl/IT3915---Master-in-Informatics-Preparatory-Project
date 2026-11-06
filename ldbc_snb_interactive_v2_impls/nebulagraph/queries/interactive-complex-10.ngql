@@ -2,15 +2,22 @@
 /*
 :params { personId: 4398046511333, month: 5 }
 */
-MATCH (person:Person)-[:KNOWS*2..2]-(friend:Person)-[:IS_LOCATED_IN]->(city:City)
+// Cypher checks NOT (friend)-[:KNOWS]-(person) for every friend of a friend. NebulaGraph runs that pattern as one more
+// traversal from all of them, so the direct friends are collected once and compared by VID instead.
+MATCH (person:Person)-[:KNOWS]-(directFriend)
 WHERE id(person) == $personVid
-  AND id(friend) <> id(person)
-  AND NOT (friend)-[:KNOWS]-(person)
+WITH person, collect(id(directFriend)) AS directFriends
+MATCH (person)-[:KNOWS*2..2]-(friend:Person)
+WHERE id(friend) <> id(person)
+  AND NOT id(friend) IN directFriends
+WITH DISTINCT person, friend
 // Cypher: datetime({epochMillis: friend.birthday}); datetime() takes seconds here (both are UTC)
-WITH person, city, friend, datetime(friend.Person.birthday / 1000) AS birthday
+WITH person, friend, datetime(friend.Person.birthday / 1000) AS birthday
 WHERE (birthday.month == $month AND birthday.day >= 21)
    OR (birthday.month == ($month % 12) + 1 AND birthday.day < 22)
-WITH DISTINCT friend, city, person
+WITH person, friend
+// the city is only looked up for the friends left after the birthday filter
+MATCH (friend)-[:IS_LOCATED_IN]->(city:City)
 // Cypher checks (p)-[:HAS_TAG]->()<-[:HAS_INTEREST]-(person) per post inside a list comprehension; pattern
 // predicates cannot be used there, so the person's interests are collected once and each post's tags are compared
 // against them.

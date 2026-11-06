@@ -2,9 +2,12 @@
 /*
 :params { personId: 10995116278009, maxDate: 1287230400000 }
 */
-MATCH (p:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(message:Message)
+// Cypher filters on message.creationDate. The HAS_CREATOR edge has the same date as its message, and a filter on an
+// edge property runs in storaged, so messages that are too new are never read (a filter on a vertex property runs
+// in graphd after the vertex has been read).
+MATCH (p:Person)-[:KNOWS]-(friend:Person)<-[hasCreator:HAS_CREATOR]-(message:Message)
 WHERE id(p) == $personVid
-  AND message.Message.creationDate < $maxDate
+  AND hasCreator.creationDate < $maxDate
 RETURN
     friend.Person.id AS personId,
     friend.Person.firstName AS personFirstName,

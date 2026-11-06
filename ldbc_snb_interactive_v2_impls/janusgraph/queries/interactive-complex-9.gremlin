@@ -15,10 +15,13 @@ friends.addAll(g.V(friends.toList()).both('KNOWS').id().toList())
 friends.remove(start.id())
 
 def candidates = g.V(friends.toList()).
-  inE('HAS_CREATOR').has('creationDate', lt(maxDate)).
-  project('date', 'message').
+  local(inE('HAS_CREATOR').has('creationDate', lt(maxDate)).
+        order().by('creationDate', desc).
+        limit(20)).
+  project('date', 'message', 'friend').
     by('creationDate').
     by(outV().id()).
+    by(inV().id()).
   toList()
 if (candidates.isEmpty()) {
     return []
@@ -34,9 +37,15 @@ candidates.each {
     }
 }
 def cutoff = newest.peek()
-def keep = candidates.findAll { it['date'] >= cutoff }.collect { it['message'] }
+def keep = candidates.findAll { it['date'] >= cutoff }.collect { it['message'] } as Set
 
-g.V(keep).
+candidates.groupBy { it['friend'] }.each { friend, rows ->
+    if (rows.size() == 20 && rows.every { it['date'] >= cutoff }) {
+        keep.addAll(g.V(friend).inE('HAS_CREATOR').has('creationDate', cutoff).outV().id().toList())
+    }
+}
+
+g.V(keep.toList()).
   order().
     by('creationDate', desc).
     by('ldbcId', asc).

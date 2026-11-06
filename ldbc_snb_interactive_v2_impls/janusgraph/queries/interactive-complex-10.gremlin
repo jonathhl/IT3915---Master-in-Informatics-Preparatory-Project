@@ -2,31 +2,80 @@
 /*
 bindings: [ personId: 4398046511333, month: 5 ]
 */
-g.V().has('Person', 'ldbcId', personId).as('person').
-  // remember the person's interests and direct friends
-  sideEffect(out('HAS_INTEREST').aggregate('interests')).
-  sideEffect(both('KNOWS').aggregate('friends')).
-  // friends of friends that are not the person and not already a friend
-  both('KNOWS').both('KNOWS').
-  where(neq('person')).
-  where(without('friends')).
-  dedup().
-  // birthday between the 21st of the given month and the 21st of the next month (UTC, as in Cypher)
-  filter {
-    def birthday = java.time.Instant.ofEpochMilli(it.get().value('birthday')).atZone(java.time.ZoneOffset.UTC)
-    (birthday.monthValue == month && birthday.dayOfMonth >= 21) ||
-    (birthday.monthValue == (month % 12) + 1 && birthday.dayOfMonth < 22)
-  }.
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) { return [] }
+def interests = g.V(start).out('HAS_INTEREST').id().toSet()
+def friends = g.V(start).both('KNOWS').id().toSet()
+if (friends.isEmpty()) { return [] }
+def others = g.V(friends.toList()).both('KNOWS').id().toSet()
+others.removeAll(friends)
+others.remove(start.id())
+if (others.isEmpty()) { return [] }
+
+def nextMonth = (month % 12) + 1
+def candidates = []
+g.V(others.toList()).project('vertex', 'ldbcId', 'birthday').by(id()).by('ldbcId').by('birthday').
+  forEachRemaining {
+    def birthday = java.time.Instant.ofEpochMilli(it['birthday']).atZone(java.time.ZoneOffset.UTC)
+    if ((birthday.monthValue == month && birthday.dayOfMonth >= 21) ||
+        (birthday.monthValue == nextMonth && birthday.dayOfMonth < 22)) {
+        candidates << [vertex: it['vertex'], ldbcId: it['ldbcId']]
+    }
+  }
+if (candidates.isEmpty()) { return [] }
+
+candidates.each { it.posts = g.V(it.vertex).inE('HAS_CREATOR').has('isPost', true).count().next() }
+def postsOfCandidates = candidates.sum { it.posts }
+def taggedMessages = interests ? g.V(interests.toList()).inE('HAS_TAG').count().next() : 0L
+
+def top
+if (taggedMessages < postsOfCandidates) {
+    def candidateIds = candidates.collect { it.vertex } as Set
+    def common = [:]
+    if (interests) {
+        g.V(interests.toList()).in('HAS_TAG').dedup().
+          outE('HAS_CREATOR').has('isPost', true).inV().id().
+          forEachRemaining { if (candidateIds.contains(it)) { common[it] = (common[it] ?: 0L) + 1 } }
+    }
+    top = candidates.collect { [2 * (common[it.vertex] ?: 0L) - it.posts, it.ldbcId, it.vertex] }.
+      sort { a, b -> (b[0] <=> a[0]) ?: (a[1] <=> b[1]) }.
+      take(10)
+} else {
+    candidates.sort { a, b -> (b.posts <=> a.posts) ?: (a.ldbcId <=> b.ldbcId) }
+    def ranksBelow = { x, y -> (x[0] <=> y[0]) ?: (y[1] <=> x[1]) }
+    def heap = new PriorityQueue<List>(11, ranksBelow as Comparator)
+    for (row in candidates) {
+        if (heap.size() == 10 && ranksBelow([row.posts, row.ldbcId], heap.peek()) < 0) { break }
+        def scores = g.V(row.vertex).inE('HAS_CREATOR').has('isPost', true).outV().
+          choose(out('HAS_TAG').id().filter { interests.contains(it.get()) }, constant(1L), constant(-1L))
+        long score = 0
+        long remaining = row.posts
+        boolean pruned = false
+        while (scores.hasNext()) {
+            score += scores.next()
+            remaining--
+            if (heap.size() == 10 && ranksBelow([score + remaining, row.ldbcId], heap.peek()) < 0) {
+                pruned = true
+                break
+            }
+        }
+        scores.close()
+        if (!pruned) {
+            heap.add([score, row.ldbcId, row.vertex])
+            if (heap.size() > 10) { heap.poll() }
+        }
+    }
+    top = heap.toList()
+}
+if (top.isEmpty()) { return [] }
+
+def scoreOf = top.collectEntries { [(it[2]): it[0]] }
+g.V(scoreOf.keySet().toList()).
   project('personId', 'personFirstName', 'personLastName', 'commonInterestScore', 'personGender', 'personCityName').
     by('ldbcId').
     by('firstName').
     by('lastName').
-    // score = posts with a tag the person is interested in - the other posts, computed in one pass
-    // over the posts: +1 for a post with such a tag, -1 for any other post (0 without posts)
-    by(__.in('HAS_CREATOR').hasLabel('Post').
-         choose(out('HAS_TAG').where(within('interests')), constant(1), constant(-1)).
-         fold().
-         map { it.get().sum() ?: 0 }).
+    by(map { scoreOf[it.get().id()] }).
     by('gender').
     by(out('IS_LOCATED_IN').values('name')).
   order().

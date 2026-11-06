@@ -1,5 +1,6 @@
 // INS4. Add forum
-def moderator = g.V().has('Person', 'ldbcId', moderatorPersonId).next()
+def moderator = g.V().has('Person', 'ldbcId', moderatorPersonId).tryNext().orElse(null)
+if (moderator == null) { return [] }
 def forum = g.addV('Forum').
   property('ldbcId', forumId).
   property('title', forumTitle).

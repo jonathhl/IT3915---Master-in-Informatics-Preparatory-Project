@@ -1,4 +1,5 @@
 // INS5. Add forum membership
-def forum = g.V().has('Forum', 'ldbcId', forumId).next()
-def person = g.V().has('Person', 'ldbcId', personId).next()
+def forum = g.V().has('Forum', 'ldbcId', forumId).tryNext().orElse(null)
+def person = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (forum == null || person == null) { return [] }
 g.addE('HAS_MEMBER').from(forum).to(person).property('creationDate', creationDate).iterate()

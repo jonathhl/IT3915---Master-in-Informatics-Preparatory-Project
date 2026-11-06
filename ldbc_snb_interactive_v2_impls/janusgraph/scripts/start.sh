@@ -29,6 +29,11 @@ mkdir -p ${JANUSGRAPH_DATA_DIR}
 #   janusgraph.*            - lines in janusgraph.properties
 #       schema.default=none - do not create labels/properties automatically, so a typo in a query or the
 #                             loader gives an error instead of silently adding a new type to the schema
+#       storage.berkeleyje.isolation-level=READ_COMMITTED
+#                           - read locks are released right after each read instead of at the end of the
+#                             transaction (the default REPEATABLE_READ), so long read queries do not make
+#                             concurrent inserts/deletes fail with "Lock expired" during the benchmark.
+#                             Neo4j's default isolation level is also read committed.
 #   gremlinserver.*         - keys in janusgraph-server.yaml
 #   JAVA_OPTIONS            - added after the image's jvm-11.options, so these heap settings win
 docker run \
@@ -43,6 +48,8 @@ docker run \
     --env JANUS_STORAGE_TIMEOUT= \
     --env gremlinserver.graphs.graph=${JANUSGRAPH_CONFIG_MOUNT}/janusgraph.properties \
     --env janusgraph.schema.default=none \
+    --env janusgraph.storage.berkeleyje.isolation-level=READ_COMMITTED \
+    --env janusgraph.storage.parallel-backend-ops=false \
     --env gremlinserver.evaluationTimeout=${JANUSGRAPH_EVALUATION_TIMEOUT} \
     --env JAVA_OPTIONS="-Xms${JANUSGRAPH_HEAP_SIZE} -Xmx${JANUSGRAPH_HEAP_SIZE}" \
     ${JANUSGRAPH_ENV_VARS} \

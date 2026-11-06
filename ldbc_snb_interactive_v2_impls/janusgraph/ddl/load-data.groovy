@@ -113,8 +113,9 @@ VERTICES = [
 def staticEdge = { String name, String label, String from, String to ->
     [dir: "static/${name}", label: label, from: from, to: to, columns: ['from', 'to']]
 }
-def dynamicEdge = { String name, String label, String from, String to, List<String> extra = [] ->
-    [dir: "dynamic/${name}", label: label, from: from, to: to, columns: ['creationDate', 'from', 'to'] + extra]
+def dynamicEdge = { String name, String label, String from, String to, List<String> extra = [], Map constants = [:] ->
+    [dir: "dynamic/${name}", label: label, from: from, to: to, columns: ['creationDate', 'from', 'to'] + extra,
+     constants: constants]
 }
 EDGES = [
     staticEdge('Place_isPartOf_Place',              'IS_PART_OF',     'Place',        'Place'),
@@ -132,10 +133,10 @@ EDGES = [
     dynamicEdge('Forum_hasMember_Person',           'HAS_MEMBER',     'Forum',        'Person'),
     dynamicEdge('Forum_hasTag_Tag',                 'HAS_TAG',        'Forum',        'Tag'),
     dynamicEdge('Forum_containerOf_Post',           'CONTAINER_OF',   'Forum',        'Post'),
-    dynamicEdge('Post_hasCreator_Person',           'HAS_CREATOR',    'Post',         'Person'),
+    dynamicEdge('Post_hasCreator_Person',           'HAS_CREATOR',    'Post',         'Person', [], [isPost: true]),
     dynamicEdge('Post_hasTag_Tag',                  'HAS_TAG',        'Post',         'Tag'),
     dynamicEdge('Post_isLocatedIn_Country',         'IS_LOCATED_IN',  'Post',         'Place'),
-    dynamicEdge('Comment_hasCreator_Person',        'HAS_CREATOR',    'Comment',      'Person'),
+    dynamicEdge('Comment_hasCreator_Person',        'HAS_CREATOR',    'Comment',      'Person', [], [isPost: false]),
     dynamicEdge('Comment_hasTag_Tag',               'HAS_TAG',        'Comment',      'Tag'),
     dynamicEdge('Comment_isLocatedIn_Country',      'IS_LOCATED_IN',  'Comment',      'Place'),
     dynamicEdge('Comment_replyOf_Post',             'REPLY_OF',       'Comment',      'Post'),
@@ -285,6 +286,7 @@ try {
         int toColumn = columns.indexOf('to')
         def fromIds = vertexIds[spec.from]
         def toIds = vertexIds[spec.to]
+        Map constants = spec.constants ?: [:]
         // all edge properties (creationDate, classYear, workFrom) are Long values
         def propertyColumns = (0..<columns.size()).findAll { it != fromColumn && it != toColumn }
         edgeCount += timed(spec.dir) {
@@ -300,6 +302,7 @@ try {
                         keyValues << columns[i] << Long.parseLong(row[i])
                     }
                 }
+                constants.each { key, value -> keyValues << key << value }
                 tx.getVertex(fromId).addEdge(spec.label, tx.getVertex(toId), *keyValues)
             }
         }

@@ -2,32 +2,47 @@
 /*
 bindings: [ personId: 10995116278009, tagClassName: "Monarch" ]
 */
-// tags of the given tag class or any of its subclasses (Cypher: HAS_TYPE|IS_SUBCLASS_OF*0..),
-// plus a tag with the same name (the "tag.name = $tagClassName" part of the Cypher query)
 def tags = g.V().has('TagClass', 'name', tagClassName).
              emit().repeat(__.in('IS_SUBCLASS_OF')).
              in('HAS_TYPE').
+             id().
              toSet()
-tags.addAll(g.V().has('Tag', 'name', tagClassName).toList())
+tags.addAll(g.V().has('Tag', 'name', tagClassName).id().toList())
 
-g.V().has('Person', 'ldbcId', personId).
-  both('KNOWS').as('friend').
-  in('HAS_CREATOR').as('comment').
-  out('REPLY_OF').hasLabel('Post').
-  out('HAS_TAG').is(within(tags)).as('tag').
-  select('friend', 'comment', 'tag').
-  // friend -> all (comment, tag) pairs of that friend
-  group().
-    by(select('friend')).
-    by(fold()).
-  unfold().
-  project('personId', 'personFirstName', 'personLastName', 'tagNames', 'replyCount').
-    by(select(keys).values('ldbcId')).
-    by(select(keys).values('firstName')).
-    by(select(keys).values('lastName')).
-    by(select(values).unfold().select('tag').values('name').dedup().fold()).
-    by(select(values).unfold().select('comment').dedup().count()).
-  order().
-    by(select('replyCount'), desc).
-    by(select('personId'), asc).
-  limit(20)
+def matchesByParent = [:]
+def replyCount = [:]
+def tagsByFriend = [:]
+
+g.V().has('Person', 'ldbcId', personId).both('KNOWS').dedup().id().toList().each { friend ->
+    g.V(friend).inE('HAS_CREATOR').has('isPost', false).outV().out('REPLY_OF').id().
+      forEachRemaining { parent ->
+        def matches = matchesByParent[parent]
+        if (matches == null) {
+            matches = g.V(parent).out('HAS_TAG').id().toList().findAll { tags.contains(it) }
+            if (matches && !g.V(parent).hasLabel('Post').hasNext()) {
+                matches = []
+            }
+            matchesByParent[parent] = matches
+        }
+        if (matches) {
+            replyCount[friend] = (replyCount[friend] ?: 0L) + 1
+            tagsByFriend.computeIfAbsent(friend) { new HashSet() }.addAll(matches)
+        }
+      }
+}
+
+if (replyCount.isEmpty()) {
+    []
+} else {
+    g.V(replyCount.keySet().toList()).
+      project('personId', 'personFirstName', 'personLastName', 'tagNames', 'replyCount').
+        by('ldbcId').
+        by('firstName').
+        by('lastName').
+        by(map { tagsByFriend[it.get().id()].collect { tag -> g.V(tag).values('name').next() } }).
+        by(map { replyCount[it.get().id()] }).
+      order().
+        by(select('replyCount'), desc).
+        by(select('personId'), asc).
+      limit(20)
+}

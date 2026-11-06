@@ -5,8 +5,9 @@ bindings: [ personId: 4398046511333, startDate: 1275350400000, endDate: 12778560
 g.V().has('Person', 'ldbcId', personId).
   both('KNOWS').dedup().
   inE('HAS_CREATOR').
+  has('isPost', true).
   has('creationDate', lt(endDate)).as('created').
-  outV().hasLabel('Post').
+  outV().
   out('HAS_TAG').
   group().
     by().

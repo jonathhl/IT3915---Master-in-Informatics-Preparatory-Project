@@ -1,0 +1,39 @@
+// Q10. Friend recommendation
+/*
+:params { personId: 4398046511333, month: 5 }
+*/
+// Cypher checks NOT (friend)-[:KNOWS]-(person) for every friend of a friend. NebulaGraph runs that pattern as one more
+// traversal from all of them, so the direct friends are collected once and compared by VID instead.
+MATCH (person:Person)-[:KNOWS]-(directFriend)
+WHERE id(person) == $personVid
+WITH person, collect(id(directFriend)) AS directFriends
+MATCH (person)-[:KNOWS*2..2]-(friend:Person)
+WHERE id(friend) <> id(person)
+  AND NOT id(friend) IN directFriends
+WITH DISTINCT person, friend
+// Cypher: datetime({epochMillis: friend.birthday}); datetime() takes seconds here (both are UTC)
+WITH person, friend, datetime(friend.Person.birthday / 1000) AS birthday
+WHERE (birthday.month == $month AND birthday.day >= 21)
+   OR (birthday.month == ($month % 12) + 1 AND birthday.day < 22)
+WITH person, friend
+// the city is only looked up for the friends left after the birthday filter
+MATCH (friend)-[:IS_LOCATED_IN]->(city:City)
+// Cypher checks (p)-[:HAS_TAG]->()<-[:HAS_INTEREST]-(person) per post inside a list comprehension; pattern
+// predicates cannot be used there, so the person's interests are collected once and each post's tags are compared
+// against them.
+OPTIONAL MATCH (person)-[:HAS_INTEREST]->(interest:`Tag`)
+WITH friend, city, person, collect(id(interest)) AS interests
+OPTIONAL MATCH (friend)<-[:HAS_CREATOR]-(post:Post)
+OPTIONAL MATCH (post)-[:HAS_TAG]->(postTag:`Tag`)
+WITH friend, city, interests, post, collect(id(postTag)) AS postTags
+WITH friend, city,
+     count(post) AS postCount,
+     count(CASE WHEN any(t IN postTags WHERE t IN interests) THEN post ELSE null END) AS commonPostCount
+RETURN friend.Person.id AS personId,
+       friend.Person.firstName AS personFirstName,
+       friend.Person.lastName AS personLastName,
+       commonPostCount - (postCount - commonPostCount) AS commonInterestScore,
+       friend.Person.gender AS personGender,
+       city.Place.name AS personCityName
+ORDER BY commonInterestScore DESC, personId ASC
+LIMIT 10

@@ -1,0 +1,26 @@
+// DEL 1: Remove person and its personal forums and message (sub)threads
+// Values are pasted into the text (see interactive-update-1.ngql).
+// NebulaGraph cannot pipe a MATCH into DELETE, so this query only finds the vertices that Cypher's
+// DETACH DELETE removes; NebulaGraphCascadeDeleteOperationHandler then deletes them with all their edges
+// (DELETE VERTEX ... WITH EDGE). Cypher's OPTIONAL MATCHes are written as a UNION of MATCHes (UNION also removes
+// duplicates), because OPTIONAL MATCH has no WHERE in NebulaGraph.
+MATCH (person:Person)
+WHERE id(person) == $personVid
+RETURN id(person) AS vid
+UNION
+// DEL 6/7: the person's posts and comments, and all replies to them
+MATCH (person:Person)<-[:HAS_CREATOR]-(:Message)<-[:REPLY_OF*0..]-(message1:Message)
+WHERE id(person) == $personVid
+RETURN id(message1) AS vid
+UNION
+// DEL 4: the person's album and wall forums
+MATCH (person:Person)<-[:HAS_MODERATOR]-(forum:Forum)
+WHERE id(person) == $personVid
+  AND (forum.Forum.title STARTS WITH 'Album ' OR forum.Forum.title STARTS WITH 'Wall ')
+RETURN id(forum) AS vid
+UNION
+// ... and their posts with all replies
+MATCH (person:Person)<-[:HAS_MODERATOR]-(forum:Forum)-[:CONTAINER_OF]->(:Post)<-[:REPLY_OF*0..]-(message2:Message)
+WHERE id(person) == $personVid
+  AND (forum.Forum.title STARTS WITH 'Album ' OR forum.Forum.title STARTS WITH 'Wall ')
+RETURN id(message2) AS vid

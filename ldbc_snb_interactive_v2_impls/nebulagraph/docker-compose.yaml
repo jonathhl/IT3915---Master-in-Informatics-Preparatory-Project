@@ -1,0 +1,119 @@
+# NebulaGraph cluster with one instance of each service, based on docker-compose-lite.yaml from
+# https://github.com/vesoft-inc/nebula-docker-compose (branch release-3.8).
+# Do not run this file directly: use scripts/start.sh, which sets the variables below (see scripts/vars.sh).
+#
+#   metad    - stores the schema and cluster metadata
+#   storaged - stores the graph data (RocksDB)
+#   graphd   - parses and executes queries; the only service clients connect to
+#
+# Changes from the official file:
+#   - runs as the host user instead of root, so the files in scratch/ belong to you.
+#     The image's directory /usr/local/nebula belongs to root, so --pid_file and --cluster_id_path
+#     (by default written there) point to a writable location.
+#   - logs go to stderr (docker logs) instead of log files
+#   - only graphd is published to the host, on 127.0.0.1 (authentication is disabled in the images)
+#   - shorter health check interval, so start.sh does not wait 30 s per check
+#   - a memory limit for graphd, so its memory tracker can cancel runaway queries
+
+name: ${NEBULA_PROJECT_NAME}
+
+x-common: &common
+  user: "${NEBULA_DOCKER_USER}"
+  networks:
+    - nebula-net
+  restart: on-failure
+  ulimits:
+    nofile:
+      soft: 130000
+      hard: 130000
+
+services:
+  metad:
+    <<: *common
+    image: docker.io/vesoft/nebula-metad:${NEBULA_VERSION}
+    container_name: ${NEBULA_PROJECT_NAME}-metad
+    command:
+      - --meta_server_addrs=metad:9559
+      - --local_ip=metad
+      - --ws_ip=metad
+      - --port=9559
+      - --ws_http_port=19559
+      - --data_path=/data/meta
+      - --pid_file=/data/meta/nebula-metad.pid
+      - --cluster_id_path=/data/meta/cluster.id
+      - --logtostderr=true
+      - --redirect_stdout=false
+      - --v=0
+      - --minloglevel=0
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://metad:19559/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - ${NEBULA_DATA_DIR}/meta:/data/meta
+
+  storaged:
+    <<: *common
+    image: docker.io/vesoft/nebula-storaged:${NEBULA_VERSION}
+    container_name: ${NEBULA_PROJECT_NAME}-storaged
+    command:
+      - --meta_server_addrs=metad:9559
+      - --local_ip=storaged
+      - --ws_ip=storaged
+      - --port=9779
+      - --ws_http_port=19779
+      - --data_path=/data/storage
+      - --pid_file=/data/storage/nebula-storaged.pid
+      - --cluster_id_path=/data/storage/cluster.id
+      - --rocksdb_block_cache=${NEBULA_ROCKSDB_BLOCK_CACHE}
+      - --logtostderr=true
+      - --redirect_stdout=false
+      - --v=0
+      - --minloglevel=0
+    depends_on:
+      metad:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://storaged:19779/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - ${NEBULA_DATA_DIR}/storage:/data/storage
+
+  graphd:
+    <<: *common
+    image: docker.io/vesoft/nebula-graphd:${NEBULA_VERSION}
+    container_name: ${NEBULA_PROJECT_NAME}-graphd
+    # graphd's memory tracker cancels queries above 80 % of this limit (see NEBULA_GRAPHD_MEMORY in scripts/vars.sh)
+    mem_limit: ${NEBULA_GRAPHD_MEMORY}
+    command:
+      - --meta_server_addrs=metad:9559
+      - --port=9669
+      - --local_ip=graphd
+      - --ws_ip=graphd
+      - --ws_http_port=19669
+      - --pid_file=/tmp/nebula-graphd.pid
+      - --cluster_id_path=/tmp/cluster.id
+      - --storage_client_timeout_ms=${NEBULA_STORAGE_CLIENT_TIMEOUT_MS}
+      - --logtostderr=true
+      - --redirect_stdout=false
+      - --v=0
+      - --minloglevel=0
+    # service_started, not service_healthy: a new storaged only becomes healthy after it has been registered
+    # with ADD HOSTS, and that statement is sent through graphd (see scripts/start.sh)
+    depends_on:
+      storaged:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://graphd:19669/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    ports:
+      - 127.0.0.1:${NEBULA_PORT}:9669
+
+networks:
+  nebula-net:
+    name: ${NEBULA_NETWORK}

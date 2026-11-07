@@ -1,0 +1,9 @@
+// INS6. Add post (values are pasted into the text, see interactive-update-1.ngql)
+// A post has the Message and the Post tag. Empty content or imageFile is stored as NULL, as in the Cypher version.
+// The new edges get the post's creationDate, like the edges in the LDBC data set (and the JanusGraph version).
+INSERT VERTEX Message(id, creationDate, locationIP, browserUsed, content, length), Post(imageFile, language)
+VALUES $postVid:($postId, $creationDate, $locationIP, $browserUsed, $content, $length, $imageFile, $language);
+INSERT EDGE HAS_CREATOR(creationDate) VALUES $postVid->$authorPersonVid:($creationDate);
+INSERT EDGE CONTAINER_OF(creationDate) VALUES $forumVid->$postVid:($creationDate);
+INSERT EDGE IS_LOCATED_IN(creationDate) VALUES $postVid->$countryVid:($creationDate);
+INSERT EDGE HAS_TAG(creationDate) VALUES $hasTagRows;

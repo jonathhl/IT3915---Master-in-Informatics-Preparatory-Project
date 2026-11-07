@@ -1,0 +1,15 @@
+// IS1. Profile of a person
+/*
+:params { personId: 10995116277794 }
+*/
+MATCH (n:Person)-[:IS_LOCATED_IN]->(p:City)
+WHERE id(n) == $personVid
+RETURN
+    n.Person.firstName AS firstName,
+    n.Person.lastName AS lastName,
+    n.Person.birthday AS birthday,
+    n.Person.locationIP AS locationIP,
+    n.Person.browserUsed AS browserUsed,
+    p.Place.id AS cityId,
+    n.Person.gender AS gender,
+    n.Person.creationDate AS creationDate

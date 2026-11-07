@@ -1,0 +1,21 @@
+// Q14. Trusted connection paths -- one step of the search
+/*
+:params { personId: 14 }
+*/
+// The Cypher version runs Dijkstra from the Neo4j Graph Data Science library; NebulaGraph has no weighted
+// shortest path. As in the JanusGraph version (janusgraph/queries/interactive-complex-14.gremlin), the
+// bidirectional Dijkstra runs in the client: NebulaGraphTrustedConnectionPaths (Java) runs this query once for
+// every person the search settles ($personVid) and computes the weights from its result.
+//
+// Result: the KNOWS friends of the person that have interactions with the person, and the number of interactions
+// (messages of one of the two that reply to a message of the other, in either direction, like count(r) in the GDS
+// projection of the Cypher query). Friends without interactions are not returned: like the GDS projection, the
+// search treats their KNOWS edge as missing.
+MATCH (person:Person)-[:KNOWS]-(friend:Person)
+WHERE id(person) == $personVid
+WITH person, collect(id(friend)) AS friends
+// The messages have no label: HAS_CREATOR and REPLY_OF only connect messages, and NebulaGraph does not read a vertex
+// in the middle of a path that has no variable or label.
+MATCH (person)<-[:HAS_CREATOR]-()-[:REPLY_OF]-()-[:HAS_CREATOR]->(other:Person)
+WHERE id(other) IN friends
+RETURN id(other) AS friendVid, count(*) AS interactions

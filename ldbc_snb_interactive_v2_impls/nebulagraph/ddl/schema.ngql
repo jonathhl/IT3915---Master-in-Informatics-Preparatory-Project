@@ -1,0 +1,115 @@
+// NebulaGraph schema for the LDBC SNB Interactive workload.
+// Run by scripts/create-schema.sh, which creates the graph space first and prepends "USE <space>;".
+//
+// Vertex ids (VIDs) are INT64: (type code << 56) | LDBC id, because LDBC ids are only unique per type
+// and vertices with the same VID are the same vertex in NebulaGraph. Type codes:
+//   Person=1, Message=2 (Post and Comment), Forum=3, Tag=4, TagClass=5, Place=6, Organisation=7
+// The LDBC id is also stored as the property `id`, so results never have to decode a VID.
+//
+// A vertex can have several tags (like labels in Neo4j). Sub-types are modelled as an extra tag, so the
+// Cypher patterns (m:Message), (p:Post), (c:City) etc. keep working:
+//   Post    = Message + Post            Comment    = Message + Comment
+//   City    = Place + City              Country    = Place + Country      Continent = Place + Continent
+//   University = Organisation + University                                 Company   = Organisation + Company
+//
+// Dates are INT64 epoch milliseconds, as in the CSV files and the Cypher implementation.
+// NebulaGraph has no list type, so Person.speaks and Person.email are ';'-joined strings, as in the CSV files.
+// `Tag` and `Comment` are nGQL keywords, so they are always written in backticks.
+
+// ---------------------------------------------------------------- tags (vertex types)
+
+CREATE TAG IF NOT EXISTS Person(
+    id int64 NOT NULL,
+    firstName string,
+    lastName string,
+    gender string,
+    birthday int64,
+    creationDate int64,
+    locationIP string,
+    browserUsed string,
+    speaks string,
+    email string
+);
+
+CREATE TAG IF NOT EXISTS Forum(
+    id int64 NOT NULL,
+    title string,
+    creationDate int64
+);
+
+// properties shared by Post and Comment
+CREATE TAG IF NOT EXISTS Message(
+    id int64 NOT NULL,
+    creationDate int64,
+    locationIP string,
+    browserUsed string,
+    content string,
+    length int64
+);
+CREATE TAG IF NOT EXISTS Post(
+    imageFile string,
+    language string
+);
+CREATE TAG IF NOT EXISTS `Comment`();
+
+CREATE TAG IF NOT EXISTS `Tag`(
+    id int64 NOT NULL,
+    name string,
+    url string
+);
+
+CREATE TAG IF NOT EXISTS TagClass(
+    id int64 NOT NULL,
+    name string,
+    url string
+);
+
+CREATE TAG IF NOT EXISTS Place(
+    id int64 NOT NULL,
+    name string,
+    url string
+);
+CREATE TAG IF NOT EXISTS City();
+CREATE TAG IF NOT EXISTS Country();
+CREATE TAG IF NOT EXISTS Continent();
+
+CREATE TAG IF NOT EXISTS Organisation(
+    id int64 NOT NULL,
+    name string,
+    url string
+);
+CREATE TAG IF NOT EXISTS University();
+CREATE TAG IF NOT EXISTS Company();
+
+// ---------------------------------------------------------------- edge types
+// Same names as the Cypher implementation. An edge type is not tied to particular tags in NebulaGraph,
+// so e.g. LIKES connects Person to both Post and Comment. All edges of the dynamic part of the graph
+// have a creationDate (Organisation -[:IS_LOCATED_IN]-> Place is static and leaves it NULL).
+
+CREATE EDGE IF NOT EXISTS KNOWS(creationDate int64);           // Person - Person
+CREATE EDGE IF NOT EXISTS HAS_MEMBER(creationDate int64);      // Forum -> Person
+CREATE EDGE IF NOT EXISTS HAS_MODERATOR(creationDate int64);   // Forum -> Person
+CREATE EDGE IF NOT EXISTS CONTAINER_OF(creationDate int64);    // Forum -> Post
+CREATE EDGE IF NOT EXISTS HAS_TAG(creationDate int64);         // Forum/Post/Comment -> Tag
+CREATE EDGE IF NOT EXISTS HAS_CREATOR(creationDate int64);     // Post/Comment -> Person
+CREATE EDGE IF NOT EXISTS REPLY_OF(creationDate int64);        // Comment -> Post/Comment
+CREATE EDGE IF NOT EXISTS LIKES(creationDate int64);           // Person -> Post/Comment
+CREATE EDGE IF NOT EXISTS HAS_INTEREST(creationDate int64);    // Person -> Tag
+CREATE EDGE IF NOT EXISTS STUDY_AT(creationDate int64, classYear int64);   // Person -> University
+CREATE EDGE IF NOT EXISTS WORK_AT(creationDate int64, workFrom int64);     // Person -> Company
+CREATE EDGE IF NOT EXISTS IS_LOCATED_IN(creationDate int64);   // Person -> City, Post/Comment -> Country,
+                                                               // University -> City, Company -> Country
+CREATE EDGE IF NOT EXISTS IS_PART_OF();                        // City -> Country, Country -> Continent
+CREATE EDGE IF NOT EXISTS HAS_TYPE();                          // Tag -> TagClass
+CREATE EDGE IF NOT EXISTS IS_SUBCLASS_OF();                    // TagClass -> TagClass
+
+// ---------------------------------------------------------------- indexes
+// Only for the queries that start from a property instead of a VID (a MATCH without a VID or an index fails):
+//   IC6 starts from a Tag by name, IC3 and IC11 from a Country by name (Country has no properties, so on Place).
+// Other lookups (e.g. Person.firstName in IC1, TagClass.name in IC12) filter vertices reached by a traversal,
+// which does not use an index. Indexes slow down every insert of their tag, so no others are created.
+// String indexes need a length: 128 bytes covers all names (the longest are 84 bytes for Tag, 90 for Place).
+// They are created before loading, so the loaded data is indexed directly and no REBUILD INDEX is needed.
+
+CREATE TAG INDEX IF NOT EXISTS tag_name ON `Tag`(name(128));
+CREATE TAG INDEX IF NOT EXISTS place_name ON Place(name(128));

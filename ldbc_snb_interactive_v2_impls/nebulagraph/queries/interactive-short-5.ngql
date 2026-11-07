@@ -1,0 +1,10 @@
+// IS5. Creator of a message
+/*
+:params { messageId: 206158431836 }
+*/
+MATCH (m:Message)-[:HAS_CREATOR]->(p:Person)
+WHERE id(m) == $messageVid
+RETURN
+    p.Person.id AS personId,
+    p.Person.firstName AS firstName,
+    p.Person.lastName AS lastName

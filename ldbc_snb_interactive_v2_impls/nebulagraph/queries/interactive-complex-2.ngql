@@ -1,0 +1,21 @@
+// Q2. Recent messages by your friends
+/*
+:params { personId: 10995116278009, maxDate: 1287230400000 }
+*/
+// Cypher filters on message.creationDate. The HAS_CREATOR edge has the same date as its message, and a filter on an
+// edge property runs in storaged, so messages that are too new are never read (a filter on a vertex property runs
+// in graphd after the vertex has been read).
+MATCH (p:Person)-[:KNOWS]-(friend:Person)<-[hasCreator:HAS_CREATOR]-(message:Message)
+WHERE id(p) == $personVid
+  AND hasCreator.creationDate < $maxDate
+RETURN
+    friend.Person.id AS personId,
+    friend.Person.firstName AS personFirstName,
+    friend.Person.lastName AS personLastName,
+    message.Message.id AS postOrCommentId,
+    coalesce(message.Message.content, message.Post.imageFile) AS postOrCommentContent,
+    message.Message.creationDate AS postOrCommentCreationDate
+ORDER BY
+    postOrCommentCreationDate DESC,
+    postOrCommentId ASC
+LIMIT 20

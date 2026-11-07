@@ -1,0 +1,10 @@
+// INS7. Add comment (values are pasted into the text, see interactive-update-1.ngql)
+// A comment has the Message and the (empty) Comment tag. It replies to a post or a comment: $replyToMessageVid is
+// whichever of the two is set (Cypher uses $replyToPostId + $replyToCommentId, as the other one is -1).
+// The new edges get the comment's creationDate, like the edges in the LDBC data set (and the JanusGraph version).
+INSERT VERTEX Message(id, creationDate, locationIP, browserUsed, content, length), `Comment`()
+VALUES $commentVid:($commentId, $creationDate, $locationIP, $browserUsed, $content, $length);
+INSERT EDGE HAS_CREATOR(creationDate) VALUES $commentVid->$authorPersonVid:($creationDate);
+INSERT EDGE REPLY_OF(creationDate) VALUES $commentVid->$replyToMessageVid:($creationDate);
+INSERT EDGE IS_LOCATED_IN(creationDate) VALUES $commentVid->$countryVid:($creationDate);
+INSERT EDGE HAS_TAG(creationDate) VALUES $hasTagRows;

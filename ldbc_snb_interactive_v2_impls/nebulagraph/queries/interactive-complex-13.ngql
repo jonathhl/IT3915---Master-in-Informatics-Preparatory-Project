@@ -1,0 +1,11 @@
+// Q13. Single shortest path
+/*
+:params { person1Id: 8796093022390, person2Id: 8796093022357 }
+*/
+// NebulaGraph's MATCH returns no row when there is no path (Cypher returns a NULL path and -1). The handler
+// (NebulaGraphDb.InteractiveQuery13a/b) turns "no row" into -1, so the CASE of the Cypher query is not needed.
+// "path" is a reserved word in nGQL, so the path is called knowsPath.
+MATCH knowsPath = shortestPath((person1:Person)-[:KNOWS*]-(person2:Person))
+WHERE id(person1) == $person1Vid
+  AND id(person2) == $person2Vid
+RETURN length(knowsPath) AS shortestPathLength

@@ -87,6 +87,7 @@
                 <module>tigergraph</module>
                 <module>cozodb</module>
                 <module>janusgraph</module>
+                <module>nebulagraph</module>
           </modules>
         </profile>
         <profile>
@@ -129,6 +130,12 @@
             <id>janusgraph</id>
             <modules>
                 <module>janusgraph</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>nebulagraph</id>
+            <modules>
+                <module>nebulagraph</module>
             </modules>
         </profile>
     </profiles>

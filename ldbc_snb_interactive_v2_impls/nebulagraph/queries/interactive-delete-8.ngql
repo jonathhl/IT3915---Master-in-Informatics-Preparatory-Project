@@ -1,0 +1,4 @@
+// DEL 8: Remove friendship (values are pasted into the text, see interactive-update-1.ngql)
+// Cypher matches KNOWS in both directions; a NebulaGraph edge has a direction (the loaded edges go from Person1
+// to Person2 of the CSV file), so both directions are deleted. Deleting an edge that does not exist is no error.
+DELETE EDGE KNOWS $person1Vid -> $person2Vid, $person2Vid -> $person1Vid;

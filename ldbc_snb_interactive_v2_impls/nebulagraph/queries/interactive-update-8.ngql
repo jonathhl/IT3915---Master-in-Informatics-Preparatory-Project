@@ -1,0 +1,2 @@
+// INS8. Add friendship (values are pasted into the text, see interactive-update-1.ngql)
+INSERT EDGE KNOWS(creationDate) VALUES $person1Vid->$person2Vid:($creationDate);

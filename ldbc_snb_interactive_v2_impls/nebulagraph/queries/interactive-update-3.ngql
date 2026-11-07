@@ -1,0 +1,2 @@
+// INS3. Add like to comment (values are pasted into the text, see interactive-update-1.ngql)
+INSERT EDGE LIKES(creationDate) VALUES $personVid->$commentVid:($creationDate);

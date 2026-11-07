@@ -1,0 +1,6 @@
+// DEL 6: Remove post thread
+// Finds the vertices to delete; NebulaGraphCascadeDeleteOperationHandler deletes them (see interactive-delete-1.ngql).
+// With 0 hops, message is the post itself.
+MATCH (post:Post)<-[:REPLY_OF*0..]-(message:Message)
+WHERE id(post) == $postVid
+RETURN DISTINCT id(message) AS vid

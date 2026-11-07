@@ -1,0 +1,5 @@
+// INS4. Add forum (values are pasted into the text, see interactive-update-1.ngql)
+// The new edges get the forum's creationDate, like the edges in the LDBC data set (and the JanusGraph version).
+INSERT VERTEX Forum(id, title, creationDate) VALUES $forumVid:($forumId, $forumTitle, $creationDate);
+INSERT EDGE HAS_MODERATOR(creationDate) VALUES $forumVid->$moderatorPersonVid:($creationDate);
+INSERT EDGE HAS_TAG(creationDate) VALUES $hasTagRows;

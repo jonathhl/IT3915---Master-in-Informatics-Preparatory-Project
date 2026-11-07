@@ -1,0 +1,15 @@
+// INS1. Add person
+// Writes cannot use server-side parameters for VIDs in NebulaGraph, so all values are pasted into the text
+// (NebulaGraphQueryStore.substitute), like the Cypher deletes. $...Rows hold the edge rows of a list parameter
+// (built in NebulaGraphDb); a statement whose rows are empty is left out.
+// speaks and email are ';'-joined strings, as in the loaded CSV files (NULL if the list is empty).
+// The new edges get the person's creationDate, like the edges in the LDBC data set (and the JanusGraph version).
+// Cypher MATCHes the city, tags and organisations first; NebulaGraph inserts edges by VID without looking up the
+// vertices, which all exist in the LDBC update streams.
+INSERT VERTEX Person(id, firstName, lastName, gender, birthday, creationDate, locationIP, browserUsed, speaks, email)
+VALUES $personVid:($personId, $personFirstName, $personLastName, $gender, $birthday, $creationDate, $locationIP,
+                   $browserUsed, $speaks, $email);
+INSERT EDGE IS_LOCATED_IN(creationDate) VALUES $personVid->$cityVid:($creationDate);
+INSERT EDGE HAS_INTEREST(creationDate) VALUES $hasInterestRows;
+INSERT EDGE STUDY_AT(creationDate, classYear) VALUES $studyAtRows;
+INSERT EDGE WORK_AT(creationDate, workFrom) VALUES $workAtRows;

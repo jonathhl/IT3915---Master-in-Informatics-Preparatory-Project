@@ -2,15 +2,16 @@
 /*
 bindings: [ personId: 4398046511333, tagName: "Carl_Gustaf_Emil_Mannerheim" ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  // friends and friends of friends
-  repeat(both('KNOWS').simplePath()).emit().times(2).
-  dedup().
-  // their posts that have the given tag
-  in('HAS_CREATOR').hasLabel('Post').
-  where(out('HAS_TAG').has('name', tagName)).
-  // count the other tags on those posts
-  out('HAS_TAG').has('name', neq(tagName)).
+def friends = g.V().has('Person', 'ldbcId', personId).as('person').
+                union(both('KNOWS'), both('KNOWS').both('KNOWS')).
+                where(neq('person')).
+                id().
+                toSet()
+
+g.V().has('Tag', 'name', tagName).as('known').
+  in('HAS_TAG').
+  where(outE('HAS_CREATOR').has('isPost', true).inV().id().filter { friends.contains(it.get()) }).
+  out('HAS_TAG').where(neq('known')).
   groupCount().
     by('name').
   unfold().

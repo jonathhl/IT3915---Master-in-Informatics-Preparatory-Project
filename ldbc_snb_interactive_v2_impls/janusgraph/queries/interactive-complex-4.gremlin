@@ -4,16 +4,15 @@ bindings: [ personId: 4398046511333, startDate: 1275350400000, endDate: 12778560
 */
 g.V().has('Person', 'ldbcId', personId).
   both('KNOWS').dedup().
-  in('HAS_CREATOR').hasLabel('Post').
-  // posts after the window do not matter, posts before it make the tag "not new"
-  has('creationDate', lt(endDate)).as('post').
+  inE('HAS_CREATOR').
+  has('isPost', true).
+  has('creationDate', lt(endDate)).as('created').
+  outV().
   out('HAS_TAG').
-  // tag -> creation dates of the friends' posts with that tag
   group().
     by().
-    by(select('post').values('creationDate').fold()).
+    by(select('created').values('creationDate').fold()).
   unfold().
-  // keep only tags that were never used before startDate (Cypher: inValidPostCount = 0)
   not(select(values).unfold().is(lt(startDate))).
   project('tagName', 'postCount').
     by(select(keys).values('name')).

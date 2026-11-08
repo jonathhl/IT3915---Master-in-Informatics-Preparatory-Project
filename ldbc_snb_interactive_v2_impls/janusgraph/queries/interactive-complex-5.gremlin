@@ -3,8 +3,9 @@
 bindings: [ personId: 6597069766734, minDate: 1288612800000 ]
 */
 // Like the Cypher version, the friends (and friends of friends) who joined a forum after minDate are
-// collected once per forum. The posts of each forum are then counted if their creator is in that
-// forum's set, instead of checking the creator's memberships again for every single post.
+// collected once per forum, and a post counts if its creator is in that forum's set.
+// The posts are counted from the members' side: every post of a member is visited once and counted for its
+// forum if the member joined that forum after minDate, which gives the exact count of every forum.
 def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
 if (start == null) {
     return []
@@ -30,17 +31,25 @@ if (membersByForum.isEmpty()) {
     return []
 }
 
-// posts in the forum written by one of the persons who joined this forum after minDate
+// isPost on HAS_CREATOR visits only the members' posts, not their comments
+def members = membersByForum.values().flatten() as Set
 def postCount = [:]
-membersByForum.each { forum, members ->
-    postCount[forum] = g.V(forum).out('CONTAINER_OF').out('HAS_CREATOR').id().toList().count { members.contains(it) }
+members.each { member ->
+    g.V(member).inE('HAS_CREATOR').has('isPost', true).outV().in('CONTAINER_OF').id().
+      forEachRemaining { forum ->
+        if (membersByForum[forum]?.contains(member)) {
+            postCount[forum] = (postCount[forum] ?: 0L) + 1
+        }
+      }
 }
 
-g.V(membersByForum.keySet().toList()).
+// forums without posts only matter if fewer than 20 forums have posts (they count 0, like OPTIONAL MATCH)
+def candidates = postCount.size() >= 20 ? postCount.keySet().toList() : membersByForum.keySet().toList()
+g.V(candidates).
   project('forumName', 'forumId', 'postCount').
     by('title').
     by('ldbcId').
-    by(map { postCount[it.get().id()] }).
+    by(map { postCount[it.get().id()] ?: 0L }).
   order().
     by(select('postCount'), desc).
     by(select('forumId'), asc).

@@ -6,10 +6,11 @@ bindings: [
   workFromYear: 2011
 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  // friends and friends of friends
-  repeat(both('KNOWS').simplePath()).emit().times(2).
-  dedup().as('friend').
+g.V().has('Person', 'ldbcId', personId).as('person').
+  // friends and friends of friends, without the person (same set as simplePath, without tracking paths)
+  union(both('KNOWS'), both('KNOWS').both('KNOWS')).
+  dedup().
+  where(neq('person')).as('friend').
   outE('WORK_AT').has('workFrom', lt(workFromYear)).as('workAt').
   inV().where(out('IS_LOCATED_IN').has('name', countryName)).as('company').
   project('personId', 'personFirstName', 'personLastName', 'organizationName', 'organizationWorkFromYear').

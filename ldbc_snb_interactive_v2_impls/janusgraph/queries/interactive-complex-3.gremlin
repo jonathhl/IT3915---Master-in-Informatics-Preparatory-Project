@@ -8,23 +8,22 @@ bindings: [
   endDate: 1277812800000
 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  // friends and friends of friends (simplePath excludes the start person)
-  repeat(both('KNOWS').simplePath()).emit().times(2).
+g.V().has('Person', 'ldbcId', personId).as('person').
+  union(both('KNOWS'), both('KNOWS').both('KNOWS')).
   dedup().
-  // the friend must not live in country X or Y
+  where(neq('person')).
   not(out('IS_LOCATED_IN').out('IS_PART_OF').has('name', within(countryXName, countryYName))).
-  // count the friend's messages in the time window, per country
-  project('friend', 'xCount', 'yCount').
+  project('friend', 'counts').
     by().
-    by(__.in('HAS_CREATOR').
+    by(inE('HAS_CREATOR').
          has('creationDate', gte(startDate)).has('creationDate', lt(endDate)).
-         out('IS_LOCATED_IN').has('name', countryXName).
-         count()).
-    by(__.in('HAS_CREATOR').
-         has('creationDate', gte(startDate)).has('creationDate', lt(endDate)).
-         out('IS_LOCATED_IN').has('name', countryYName).
-         count()).
+         outV().
+         out('IS_LOCATED_IN').has('name', within(countryXName, countryYName)).
+         groupCount().by('name')).
+  project('friend', 'xCount', 'yCount').
+    by(select('friend')).
+    by(coalesce(select('counts').select(countryXName), constant(0L))).
+    by(coalesce(select('counts').select(countryYName), constant(0L))).
   where(select('xCount').is(gt(0))).
   where(select('yCount').is(gt(0))).
   project('friendId', 'friendFirstName', 'friendLastName', 'xCount', 'yCount', 'xyCount').

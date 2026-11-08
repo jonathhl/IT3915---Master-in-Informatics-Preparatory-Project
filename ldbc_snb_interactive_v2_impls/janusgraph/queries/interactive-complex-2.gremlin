@@ -2,19 +2,58 @@
 /*
 bindings: [ personId: 10995116278009, maxDate: 1287230400000 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  both('KNOWS').as('friend').
-  in('HAS_CREATOR').has('creationDate', lt(maxDate)).
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) {
+    return []
+}
+def friends = g.V(start).both('KNOWS').id().toList()
+if (friends.isEmpty()) {      // needed because g.V([]) would return every vertex
+    return []
+}
+
+def candidates = g.V(friends).
+  local(inE('HAS_CREATOR').has('creationDate', lt(maxDate)).
+        order().by('creationDate', desc).
+        limit(20)).
+  project('date', 'message', 'friend').
+    by('creationDate').
+    by(outV().id()).
+    by(inV().id()).
+  toList()
+if (candidates.isEmpty()) {
+    return []
+}
+
+def newest = new PriorityQueue<Long>()
+candidates.each {
+    if (newest.size() < 20) {
+        newest.add(it['date'])
+    } else if (it['date'] > newest.peek()) {
+        newest.poll()
+        newest.add(it['date'])
+    }
+}
+def cutoff = newest.peek()
+def keep = candidates.findAll { it['date'] >= cutoff }.collect { it['message'] } as Set
+
+candidates.groupBy { it['friend'] }.each { friend, rows ->
+    if (rows.size() == 20 && rows.every { it['date'] >= cutoff }) {
+        keep.addAll(g.V(friend).inE('HAS_CREATOR').has('creationDate', cutoff).outV().id().toList())
+    }
+}
+
+g.V(keep.toList()).
   order().
     by('creationDate', desc).
     by('ldbcId', asc).
-  limit(20).
+  limit(20).as('message').
+  out('HAS_CREATOR').as('friend').
   project('personId', 'personFirstName', 'personLastName',
           'postOrCommentId', 'postOrCommentContent', 'postOrCommentCreationDate').
     by(select('friend').values('ldbcId')).
     by(select('friend').values('firstName')).
     by(select('friend').values('lastName')).
-    by('ldbcId').
+    by(select('message').values('ldbcId')).
     // a post has either content or an imageFile (like coalesce in Cypher)
-    by(coalesce(values('content'), values('imageFile'))).
-    by('creationDate')
+    by(select('message').coalesce(values('content'), values('imageFile'))).
+    by(select('message').values('creationDate'))

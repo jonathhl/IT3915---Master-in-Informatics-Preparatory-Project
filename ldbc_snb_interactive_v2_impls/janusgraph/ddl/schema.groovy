@@ -46,6 +46,7 @@ try {
     prop('length',       Long)
     prop('classYear',    Long)
     prop('workFrom',     Long)
+    prop('isPost',       Boolean)
 
     // which properties belong to which vertex label (enforced only if schema.constraints=true)
     def vertexProps = [
@@ -72,13 +73,14 @@ try {
     // multiplicities (SIMPLE, MANY2ONE) make JanusGraph read before every edge insert, which
     // slows loading, and the generated data already respects them.
     // Format: name -> [edge properties, [out label, in label] connections]
+    // HAS_CREATOR.isPost tells posts and comments apart from the person's adjacency list, without reading the message.
     def edges = [
         KNOWS         : [['creationDate'], [['Person', 'Person']]],
         HAS_MEMBER    : [['creationDate'], [['Forum', 'Person']]],
         HAS_MODERATOR : [['creationDate'], [['Forum', 'Person']]],
         CONTAINER_OF  : [['creationDate'], [['Forum', 'Post']]],
         HAS_TAG       : [['creationDate'], [['Forum', 'Tag'], ['Comment', 'Tag'], ['Post', 'Tag']]],
-        HAS_CREATOR   : [['creationDate'], [['Comment', 'Person'], ['Post', 'Person']]],
+        HAS_CREATOR   : [['creationDate', 'isPost'], [['Comment', 'Person'], ['Post', 'Person']]],
         REPLY_OF      : [['creationDate'], [['Comment', 'Comment'], ['Comment', 'Post']]],
         LIKES         : [['creationDate'], [['Person', 'Comment'], ['Person', 'Post']]],
         HAS_INTEREST  : [['creationDate'], [['Person', 'Tag']]],
@@ -119,6 +121,10 @@ try {
 
     // Cypher also indexes creationDate. Range lookups need a mixed index (Lucene/Elasticsearch),
     // which depends on the index backend, so they are not created here.
+
+    // vertex-centric index: a person's messages sorted by creationDate, newest first (Q2, Q9)
+    mgmt.buildEdgeIndex(mgmt.getEdgeLabel('HAS_CREATOR'), 'hasCreatorByCreationDate',
+                        Direction.IN, Order.desc, pk['creationDate'])
 
     mgmt.commit()
     return 'Schema created'

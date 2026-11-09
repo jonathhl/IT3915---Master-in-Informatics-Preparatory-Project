@@ -4,18 +4,28 @@
 */
 // Cypher filters on message.creationDate. The HAS_CREATOR edge has the same date as its message, and a filter on an
 // edge property runs in storaged, so messages that are too new are never read (a filter on a vertex property runs
-// in graphd after the vertex has been read).
-MATCH (p:Person)-[:KNOWS]-(friend:Person)<-[hasCreator:HAS_CREATOR]-(message:Message)
+// in graphd after the vertex has been read). The messages are matched from the bound friends in a separate MATCH,
+// so the filter applies to that single step (as in IC3).
+// The result columns are only computed for the 20 rows left after sorting.
+MATCH (p:Person)-[:KNOWS]-(friend:Person)
 WHERE id(p) == $personVid
-  AND hasCreator.creationDate < $maxDate
-RETURN
-    friend.Person.id AS personId,
-    friend.Person.firstName AS personFirstName,
-    friend.Person.lastName AS personLastName,
-    message.Message.id AS postOrCommentId,
-    coalesce(message.Message.content, message.Post.imageFile) AS postOrCommentContent,
-    message.Message.creationDate AS postOrCommentCreationDate
+WITH friend
+MATCH (friend)<-[hasCreator:HAS_CREATOR]-(message:Message)
+WHERE hasCreator.creationDate < $maxDate
+WITH friend, message,
+     message.Message.creationDate AS postOrCommentCreationDate,
+     message.Message.id AS postOrCommentId
 ORDER BY
     postOrCommentCreationDate DESC,
     postOrCommentId ASC
 LIMIT 20
+RETURN
+    friend.Person.id AS personId,
+    friend.Person.firstName AS personFirstName,
+    friend.Person.lastName AS personLastName,
+    postOrCommentId,
+    coalesce(message.Message.content, message.Post.imageFile) AS postOrCommentContent,
+    postOrCommentCreationDate
+ORDER BY
+    postOrCommentCreationDate DESC,
+    postOrCommentId ASC

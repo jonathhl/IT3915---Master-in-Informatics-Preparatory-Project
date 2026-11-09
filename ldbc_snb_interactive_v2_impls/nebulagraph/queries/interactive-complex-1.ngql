@@ -2,19 +2,28 @@
 /*
 :params { personId: 4398046511333, firstName: "Jose" }
 */
-// Cypher starts from both persons (it has an index on Person.firstName) and runs shortestPath between them.
-// NebulaGraph has no firstName index (only the start points of queries are indexed), so the friends within
-// 3 hops are found from the person and filtered by name; the distance is the shortest of these paths.
-// KNOWS*1..3 would walk every path, so the persons within 2 hops (with the person itself, 0 hops) are reduced to one
-// row each with their shortest distance first, and the last hop starts from those. A friend at distance k always
-// has a neighbour at distance k - 1, so min(d) + 1 is the same distance.
-MATCH hop = (p:Person)-[:KNOWS*0..2]-(f2:Person)
+// As in Cypher, the persons with the first name are found through the index on Person(firstName), not by reading every
+// person within 3 hops. Their distance is worked out from VID sets of the persons at 1 and at 2 hops:
+//   1 if the person is a direct friend, 2 if the person is 2 hops away, 3 if one of their friends is 1 or 2 hops away.
+// A person at distance k is never also in the set for a smaller k, because the CASE checks the shortest distance first.
+MATCH (p:Person)-[:KNOWS]-(f1)
 WHERE id(p) == $personVid
-WITH f2, min(length(hop)) AS d
-MATCH (f2)-[:KNOWS]-(friend:Person)
+WITH p, collect_set(id(f1)) AS dist1
+OPTIONAL MATCH (p)-[:KNOWS*2..2]-(f2)
+WITH dist1, collect_set(id(f2)) AS dist2
+MATCH (friend:Person)
 WHERE friend.Person.firstName == $firstName
   AND id(friend) <> $personVid
-WITH friend, min(d) + 1 AS distance
+OPTIONAL MATCH (friend)-[:KNOWS]-(n)
+WITH friend, dist1, dist2, collect_set(id(n)) AS neighbours
+WITH friend,
+     CASE
+         WHEN id(friend) IN dist1 THEN 1
+         WHEN id(friend) IN dist2 THEN 2
+         WHEN any(x IN neighbours WHERE x IN dist1 OR x IN dist2) THEN 3
+         ELSE null
+     END AS distance
+WHERE distance IS NOT NULL
 WITH friend, distance, friend.Person.lastName AS friendLastName, friend.Person.id AS friendId
 ORDER BY
     distance ASC,

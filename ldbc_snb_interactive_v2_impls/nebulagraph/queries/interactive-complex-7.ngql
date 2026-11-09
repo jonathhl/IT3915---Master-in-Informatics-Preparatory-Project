@@ -4,11 +4,15 @@
 */
 // Cypher sorts the likes and takes head(collect(...)) per liker. The order of rows inside a grouped collect() is
 // not guaranteed in NebulaGraph, so the latest like (latest likeTime, then lowest message id, the same order) is
-// picked with reduce() instead.
+// picked with reduce() instead. Only the values needed in the result are collected, not the whole message vertex.
+// The KNOWS check is done after LIMIT, so it runs for the 20 returned likers instead of for every liker.
 MATCH (person:Person)<-[:HAS_CREATOR]-(message:Message)<-[like:LIKES]-(liker:Person)
 WHERE id(person) == $personVid
 WITH liker, person,
-     collect({msg: message, likeTime: like.creationDate, msgId: message.Message.id}) AS likes
+     collect({likeTime: like.creationDate,
+              msgId: message.Message.id,
+              msgContent: coalesce(message.Message.content, message.Post.imageFile),
+              msgCreationDate: message.Message.creationDate}) AS likes
 WITH liker, person,
      reduce(latest = head(likes), l IN likes |
          CASE
@@ -16,16 +20,22 @@ WITH liker, person,
                OR (l.likeTime == latest.likeTime AND l.msgId < latest.msgId) THEN l
              ELSE latest
          END) AS latestLike
-RETURN
-    liker.Person.id AS personId,
-    liker.Person.firstName AS personFirstName,
-    liker.Person.lastName AS personLastName,
-    latestLike.likeTime AS likeCreationDate,
-    latestLike.msgId AS commentOrPostId,
-    coalesce(latestLike.msg.Message.content, latestLike.msg.Post.imageFile) AS commentOrPostContent,
-    toInteger(floor(toFloat(latestLike.likeTime - latestLike.msg.Message.creationDate) / 1000.0) / 60.0) AS minutesLatency,
-    NOT (liker)-[:KNOWS]-(person) AS isNew
+WITH liker, person, latestLike,
+     latestLike.likeTime AS likeCreationDate,
+     liker.Person.id AS personId
 ORDER BY
     likeCreationDate DESC,
     personId ASC
 LIMIT 20
+RETURN
+    personId,
+    liker.Person.firstName AS personFirstName,
+    liker.Person.lastName AS personLastName,
+    likeCreationDate,
+    latestLike.msgId AS commentOrPostId,
+    latestLike.msgContent AS commentOrPostContent,
+    toInteger(floor(toFloat(likeCreationDate - latestLike.msgCreationDate) / 1000.0) / 60.0) AS minutesLatency,
+    NOT (liker)-[:KNOWS]-(person) AS isNew
+ORDER BY
+    likeCreationDate DESC,
+    personId ASC

@@ -104,12 +104,15 @@ CREATE EDGE IF NOT EXISTS HAS_TYPE();                          // Tag -> TagClas
 CREATE EDGE IF NOT EXISTS IS_SUBCLASS_OF();                    // TagClass -> TagClass
 
 // ---------------------------------------------------------------- indexes
-// Only for the queries that start from a property instead of a VID (a MATCH without a VID or an index fails):
-//   IC6 starts from a Tag by name, IC3 and IC11 from a Country by name (Country has no properties, so on Place).
-// Other lookups (e.g. Person.firstName in IC1, TagClass.name in IC12) filter vertices reached by a traversal,
-// which does not use an index. Indexes slow down every insert of their tag, so no others are created.
+// The same name indexes as the Cypher implementation (cypher/ddl/indices.cypher), for the queries that start from a
+// property instead of a VID (a MATCH without a VID or an index fails):
+//   IC6 starts from a Tag by name, IC3 and IC11 from a Country by name (Country has no properties, so on Place),
+//   IC12 from a TagClass by name, IC1 from the persons with a first name.
+// The Cypher id and creationDate indexes are not needed: queries start from VIDs, and dates are filtered on edges.
 // String indexes need a length: 128 bytes covers all names (the longest are 84 bytes for Tag, 90 for Place).
 // They are created before loading, so the loaded data is indexed directly and no REBUILD INDEX is needed.
 
 CREATE TAG INDEX IF NOT EXISTS tag_name ON `Tag`(name(128));
 CREATE TAG INDEX IF NOT EXISTS place_name ON Place(name(128));
+CREATE TAG INDEX IF NOT EXISTS tagclass_name ON TagClass(name(128));
+CREATE TAG INDEX IF NOT EXISTS person_firstName ON Person(firstName(128));

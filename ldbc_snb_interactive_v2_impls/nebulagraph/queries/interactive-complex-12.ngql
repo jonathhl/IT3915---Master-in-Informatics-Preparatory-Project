@@ -2,26 +2,23 @@
 /*
 :params { personId: 10995116278009, tagClassName: "Monarch" }
 */
-// As in Cypher, the tags under the tag class are collected first. The TagClass is found through the index on
-// TagClass(name), and its tags are reached over IS_SUBCLASS_OF*0.. (the class itself and all its subclasses) and HAS_TYPE.
-// The replies are then filtered by tag VID, so the class hierarchy is walked once instead of once per reply.
-// Only comments have a REPLY_OF edge, so the comment needs no label (which would read every message of the friends).
-// Each comment has exactly one REPLY_OF edge, so count(DISTINCT src(replyOf)) is the number of comments.
-// Cypher also accepts tags whose own name is $tagClassName; that check stays on postTag.
-// "tag" is an nGQL keyword, so the tags of the class are called classTag.
-MATCH (baseTagClass:TagClass)
-WHERE baseTagClass.TagClass.name == $tagClassName
-MATCH (baseTagClass)<-[:IS_SUBCLASS_OF*0..]-(:TagClass)<-[:HAS_TYPE]-(classTag)
-WITH collect_set(id(classTag)) AS tagVids
-MATCH (person:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-()-[replyOf:REPLY_OF]->(:Post)-[hasTag:HAS_TAG]->(postTag)
+// Cypher first collects all tags under the tag class, starting from every Tag. TagClass.name has no index (and a
+// MATCH needs a known start vertex), so here the tags of the replied posts are found first, from the person, and
+// each tag's class hierarchy is then checked for the class name.
+// (postTag)-[:HAS_TYPE]->()-[:IS_SUBCLASS_OF*0..]->(baseTagClass) is the same set of paths as Cypher's
+// (tag)-[:HAS_TYPE|IS_SUBCLASS_OF*0..]->(baseTagClass:TagClass): a Tag only has HAS_TYPE edges, a TagClass only
+// IS_SUBCLASS_OF edges, and with 0 hops baseTagClass would be the Tag itself, which is no TagClass.
+MATCH (person:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(comment:`Comment`)-[:REPLY_OF]->(:Post)-[:HAS_TAG]->(postTag:`Tag`)
 WHERE id(person) == $personVid
-  AND (dst(hasTag) IN tagVids OR postTag.`Tag`.name == $tagClassName)
+MATCH (postTag)-[:HAS_TYPE]->(:TagClass)-[:IS_SUBCLASS_OF*0..]->(baseTagClass:TagClass)
+WHERE postTag.`Tag`.name == $tagClassName OR baseTagClass.TagClass.name == $tagClassName
+// a tag can reach the class over only one path (the hierarchy is a tree), DISTINCT also covers duplicates
 RETURN
     friend.Person.id AS personId,
     friend.Person.firstName AS personFirstName,
     friend.Person.lastName AS personLastName,
     collect(DISTINCT postTag.`Tag`.name) AS tagNames,
-    count(DISTINCT src(replyOf)) AS replyCount
+    count(DISTINCT comment) AS replyCount
 // personId is already an integer (Cypher sorts by toInteger(personId))
 ORDER BY
     replyCount DESC,

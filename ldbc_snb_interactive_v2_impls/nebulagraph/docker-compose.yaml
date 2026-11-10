@@ -97,6 +97,7 @@ services:
       - --pid_file=/tmp/nebula-graphd.pid
       - --cluster_id_path=/tmp/cluster.id
       - --storage_client_timeout_ms=${NEBULA_STORAGE_CLIENT_TIMEOUT_MS}
+      - --containerized=true
       - --logtostderr=true
       - --redirect_stdout=false
       - --v=0

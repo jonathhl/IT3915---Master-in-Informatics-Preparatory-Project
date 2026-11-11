@@ -25,7 +25,7 @@ docker run --rm \
     --volume=${NEO4J_DATA_DIR}:/data:z \
     --volume=${NEO4J_CONTAINER_ROOT}/logs:/logs:z \
     --volume=${NEO4J_CONTAINER_ROOT}/plugins:/plugins:z \
-    --env NEO4J_PLUGINS='["apoc", "graph-data-science"]' \
+    --env NEO4J_PLUGINS='["apoc"]' \
     --env NEO4J_AUTH=none \
     --env NEO4J_server_http_listen__address=:${NEO4J_HTTP_PORT} \
     --env NEO4J_server_bolt_listen__address=:${NEO4J_BOLT_PORT} \

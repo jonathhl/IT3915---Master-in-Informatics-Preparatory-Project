@@ -4,12 +4,19 @@
 //
 CREATE QUERY interactive_complex_2(VERTEX<Person> personId, INT maxDate) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
+    TYPEDEF TUPLE<INT created, INT msgId, VERTEX<Post> msg> Post_Tuple;
+    TYPEDEF TUPLE<INT created, INT msgId, VERTEX<Comment> msg> Comment_Tuple;
+
     MaxAccum<INT>    @creatorId;
     MaxAccum<STRING> @creatorFirstName;
     MaxAccum<STRING> @creatorLastName;
     MaxAccum<INT>    @msgId;
     MaxAccum<INT>    @created;
     MaxAccum<STRING> @content;
+    HeapAccum<Post_Tuple>(20, created DESC, msgId ASC)    @@topPosts;
+    HeapAccum<Comment_Tuple>(20, created DESC, msgId ASC) @@topComments;
+    SetAccum<VERTEX<Post>>    @@postSet;
+    SetAccum<VERTEX<Comment>> @@commentSet;
 
     Start = {personId};
 
@@ -17,28 +24,37 @@ CREATE QUERY interactive_complex_2(VERTEX<Person> personId, INT maxDate) FOR GRA
         SELECT f
         FROM Start:s -(KNOWS:e)- Person:f;
 
-    Posts =
+    Unused1 =
         SELECT m
         FROM Friends:f -(POST_HAS_CREATOR_REVERSE>:e)- Post:m
         WHERE m.creationDate < maxDate
-        ACCUM m.@creatorId += f.id, m.@creatorFirstName += f.firstName, m.@creatorLastName += f.lastName
-        ORDER BY m.creationDate DESC, m.id ASC
-        LIMIT 20;
+        ACCUM @@topPosts += Post_Tuple(m.creationDate, m.id, m);
+
+    Unused2 =
+        SELECT m
+        FROM Friends:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m
+        WHERE m.creationDate < maxDate
+        ACCUM @@topComments += Comment_Tuple(m.creationDate, m.id, m);
+
+    FOREACH t IN @@topPosts DO
+        @@postSet += t.msg;
+    END;
+    FOREACH t IN @@topComments DO
+        @@commentSet += t.msg;
+    END;
+
+    Posts = {@@postSet};
     Posts =
-        SELECT m FROM Posts:m
+        SELECT m FROM Posts:m -(POST_HAS_CREATOR>:e)- Person:f
+        ACCUM m.@creatorId += f.id, m.@creatorFirstName += f.firstName, m.@creatorLastName += f.lastName
         POST-ACCUM m.@msgId   = m.id,
                    m.@created = m.creationDate,
                    m.@content = CASE WHEN m.content != "" THEN m.content ELSE m.imageFile END;
 
+    Comments = {@@commentSet};
     Comments =
-        SELECT m
-        FROM Friends:f -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m
-        WHERE m.creationDate < maxDate
+        SELECT m FROM Comments:m -(COMMENT_HAS_CREATOR>:e)- Person:f
         ACCUM m.@creatorId += f.id, m.@creatorFirstName += f.firstName, m.@creatorLastName += f.lastName
-        ORDER BY m.creationDate DESC, m.id ASC
-        LIMIT 20;
-    Comments =
-        SELECT m FROM Comments:m
         POST-ACCUM m.@msgId   = m.id,
                    m.@created = m.creationDate,
                    m.@content = m.content;

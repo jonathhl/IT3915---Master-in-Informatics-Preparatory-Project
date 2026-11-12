@@ -12,7 +12,6 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
     TYPEDEF TUPLE<INT position, INT personId> Step_Tuple;
     TYPEDEF TUPLE<FLOAT cost, INT personId> Meet_Tuple;
 
-    SetAccum<VERTEX<Person>>                @friends;
     MapAccum<VERTEX<Person>, SumAccum<INT>> @interactions;
     OrAccum<BOOL>                           @counted;
 
@@ -91,27 +90,24 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
         @@minB = 1000000000;
         OpenB = SELECT v FROM OpenB:v POST-ACCUM @@minB += v.@distB;
 
-        IF @@minF + @@minB >= @@mu THEN
+        IF @@minF + @@minB >= @@mu - 0.0001 THEN
             BREAK;
         END;
 
         IF OpenF.size() <= OpenB.size() THEN
 
             FrontierF = SELECT v FROM OpenF:v
-                        WHERE v.@distF == @@minF
+                        WHERE abs(v.@distF - @@minF) < 0.0001
                         POST-ACCUM v.@settledF = true;
             OpenF = OpenF MINUS FrontierF;
 
             ToCountF = SELECT p FROM FrontierF:p
                        WHERE p.@counted == false
                        POST-ACCUM p.@counted = true;
-            ToCountF = SELECT p FROM ToCountF:p -(KNOWS:e)- Person:c
-                       ACCUM p.@friends += c;
             U1F = SELECT c FROM ToCountF:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -((POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>):e3)- Person:c
-                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
+                  ACCUM p.@interactions += (c -> 1);
             U2F = SELECT c FROM ToCountF:p -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
-                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
-            ToCountF = SELECT p FROM ToCountF:p POST-ACCUM p.@friends.clear();
+                  ACCUM p.@interactions += (c -> 1);
 
             ImprovedF =
                 SELECT c FROM FrontierF:p -(KNOWS:e)- Person:c
@@ -145,20 +141,17 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
         ELSE
 
             FrontierB = SELECT v FROM OpenB:v
-                        WHERE v.@distB == @@minB
+                        WHERE abs(v.@distB - @@minB) < 0.0001
                         POST-ACCUM v.@settledB = true;
             OpenB = OpenB MINUS FrontierB;
 
             ToCountB = SELECT p FROM FrontierB:p
                        WHERE p.@counted == false
                        POST-ACCUM p.@counted = true;
-            ToCountB = SELECT p FROM ToCountB:p -(KNOWS:e)- Person:c
-                       ACCUM p.@friends += c;
             U1B = SELECT c FROM ToCountB:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -((POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>):e3)- Person:c
-                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
+                  ACCUM p.@interactions += (c -> 1);
             U2B = SELECT c FROM ToCountB:p -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
-                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
-            ToCountB = SELECT p FROM ToCountB:p POST-ACCUM p.@friends.clear();
+                  ACCUM p.@interactions += (c -> 1);
 
             ImprovedB =
                 SELECT c FROM FrontierB:p -(KNOWS:e)- Person:c

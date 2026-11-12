@@ -4,29 +4,42 @@
 //
 // Cheapest path between two persons over KNOWS edges. The weight of a KNOWS edge between pA and pB is
 // max(round(40 - sqrt(n)), 1), where n is the number of direct replies between their messages (both directions).
-// The weights are computed during the search, only for the persons the search reaches.
+// The search runs from both persons at once and stops when no cheaper path through the two searches is possible.
 //
 CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> person2Id) FOR GRAPH ldbc_snb_tigergraph SYNTAX V2 {
 
     TYPEDEF TUPLE<FLOAT dist, INT parentId, INT hops> Candidate_Tuple;
     TYPEDEF TUPLE<INT position, INT personId> Step_Tuple;
+    TYPEDEF TUPLE<FLOAT cost, INT personId> Meet_Tuple;
 
-    // Interactions with each other person, counted the first time a person is expanded
+    SetAccum<VERTEX<Person>>                @friends;
     MapAccum<VERTEX<Person>, SumAccum<INT>> @interactions;
-    OrAccum<BOOL>                           @interactionsCounted;
+    OrAccum<BOOL>                           @counted;
 
-    // Best path found so far to each person
-    OrAccum<BOOL>    @reached;
-    SumAccum<FLOAT>  @dist;
-    SumAccum<INT>    @hops;
-    SumAccum<INT>    @parentId;
+    OrAccum<BOOL>    @reachedF;
+    OrAccum<BOOL>    @settledF;
+    SumAccum<FLOAT>  @distF;
+    SumAccum<INT>    @hopsF;
+    SumAccum<INT>    @parentF;
+
+    OrAccum<BOOL>    @reachedB;
+    OrAccum<BOOL>    @settledB;
+    SumAccum<FLOAT>  @distB;
+    SumAccum<INT>    @hopsB;
+    SumAccum<INT>    @parentB;
+
     OrAccum<BOOL>    @improved;
     HeapAccum<Candidate_Tuple>(1, dist ASC, parentId ASC) @candidate;
 
-    OrAccum<BOOL>    @@targetReached;
-    MinAccum<FLOAT>  @@targetDist;
+    MinAccum<FLOAT>  @@minF;
+    MinAccum<FLOAT>  @@minB;
+    MinAccum<FLOAT>  @@mu;
+    HeapAccum<Meet_Tuple>(1, cost ASC, personId ASC) @@meet;
+    SetAccum<VERTEX<Person>> @@meetCandidates;
+    SumAccum<INT>    @@meetId;
+    SumAccum<INT>    @@hopsFm;
+    SumAccum<INT>    @@hopsBm;
 
-    // Path from person1 to person2, rebuilt from the parent ids
     HeapAccum<Step_Tuple>(1000, position ASC) @@steps;
     ListAccum<INT>   @@personIdsInPath;
     SumAccum<FLOAT>  @@pathWeight;
@@ -56,73 +69,159 @@ CREATE QUERY interactive_complex_14(VERTEX<Person> person1Id, VERTEX<Person> per
         END;
     END;
 
-    Start = {person1Id};
-    Start = SELECT s FROM Start:s
-            POST-ACCUM s.@reached = true, s.@dist = 0, s.@hops = 0, s.@parentId = -1;
+    @@mu = 1000000000;
 
-    // Shortest path search over positive weights: expand the persons whose distance improved,
-    // until nothing improves (or nothing can beat the best path to person2 found so far)
-    Frontier = Start;
-    WHILE @@pathExists == true AND Frontier.size() > 0 DO
+    OpenF = {person1Id};
+    OpenF = SELECT s FROM OpenF:s
+            POST-ACCUM s.@reachedF = true, s.@distF = 0, s.@hopsF = 0, s.@parentF = -1;
 
-        ToCount = SELECT p FROM Frontier:p
-                  WHERE p.@interactionsCounted == false
-                  POST-ACCUM p.@interactionsCounted = true;
+    OpenB = {person2Id};
+    OpenB = SELECT s FROM OpenB:s
+            POST-ACCUM s.@reachedB = true, s.@distB = 0, s.@hopsB = 0, s.@parentB = -1,
+                       IF s.@reachedF == true THEN
+                           @@mu += 0.0,
+                           @@meet += Meet_Tuple(0.0, s.id),
+                           @@meetCandidates += s
+                       END;
 
-        // p's message replies to c's message
-        Unused1 = SELECT c FROM ToCount:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -((POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>):e3)- Person:c
-            ACCUM p.@interactions += (c -> 1);
+    WHILE @@pathExists == true AND OpenF.size() > 0 AND OpenB.size() > 0 DO
 
-        // c's message replies to p's message
-        Unused2 = SELECT c FROM ToCount:p -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
-            ACCUM p.@interactions += (c -> 1);
+        @@minF = 1000000000;
+        OpenF = SELECT v FROM OpenF:v POST-ACCUM @@minF += v.@distF;
+        @@minB = 1000000000;
+        OpenB = SELECT v FROM OpenB:v POST-ACCUM @@minB += v.@distB;
 
-        Frontier =
-            SELECT c FROM Frontier:p -(KNOWS:e)- Person:c
-            WHERE p.@interactions.get(c) > 0
-              AND (@@targetReached == false OR p.@dist + 1 < @@targetDist)
-            ACCUM c.@candidate += Candidate_Tuple(
-                      p.@dist + CASE WHEN round(40 - sqrt(p.@interactions.get(c))) > 1
-                                     THEN round(40 - sqrt(p.@interactions.get(c)))
-                                     ELSE 1.0 END,
-                      p.id,
-                      p.@hops + 1)
-            POST-ACCUM
-                c.@improved = false,
-                IF c.@reached == false OR c.@candidate.top().dist < c.@dist THEN
-                    c.@reached  = true,
-                    c.@dist     = c.@candidate.top().dist,
-                    c.@parentId = c.@candidate.top().parentId,
-                    c.@hops     = c.@candidate.top().hops,
-                    c.@improved = true
-                END,
-                c.@candidate.clear()
-            HAVING c.@improved == true;
+        IF @@minF + @@minB >= @@mu THEN
+            BREAK;
+        END;
 
-        Unused3 = SELECT t FROM Frontier:t
-            WHERE t == person2Id
-            POST-ACCUM @@targetReached += true, @@targetDist += t.@dist;
+        IF OpenF.size() <= OpenB.size() THEN
+
+            FrontierF = SELECT v FROM OpenF:v
+                        WHERE v.@distF == @@minF
+                        POST-ACCUM v.@settledF = true;
+            OpenF = OpenF MINUS FrontierF;
+
+            ToCountF = SELECT p FROM FrontierF:p
+                       WHERE p.@counted == false
+                       POST-ACCUM p.@counted = true;
+            ToCountF = SELECT p FROM ToCountF:p -(KNOWS:e)- Person:c
+                       ACCUM p.@friends += c;
+            U1F = SELECT c FROM ToCountF:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -((POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>):e3)- Person:c
+                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
+            U2F = SELECT c FROM ToCountF:p -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
+                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
+            ToCountF = SELECT p FROM ToCountF:p POST-ACCUM p.@friends.clear();
+
+            ImprovedF =
+                SELECT c FROM FrontierF:p -(KNOWS:e)- Person:c
+                WHERE c.@settledF == false AND p.@interactions.get(c) > 0
+                ACCUM c.@candidate += Candidate_Tuple(
+                          p.@distF + CASE WHEN round(40 - sqrt(p.@interactions.get(c))) > 1
+                                          THEN round(40 - sqrt(p.@interactions.get(c)))
+                                          ELSE 1.0 END,
+                          p.id,
+                          p.@hopsF + 1)
+                POST-ACCUM
+                    c.@improved = false,
+                    IF c.@reachedF == false OR c.@candidate.top().dist < c.@distF THEN
+                        c.@reachedF = true,
+                        c.@distF    = c.@candidate.top().dist,
+                        c.@parentF  = c.@candidate.top().parentId,
+                        c.@hopsF    = c.@candidate.top().hops,
+                        c.@improved = true
+                    END,
+                    c.@candidate.clear()
+                HAVING c.@improved == true;
+
+            MeetF = SELECT c FROM ImprovedF:c
+                    WHERE c.@reachedB == true
+                    POST-ACCUM @@mu += c.@distF + c.@distB,
+                               @@meet += Meet_Tuple(c.@distF + c.@distB, c.id),
+                               @@meetCandidates += c;
+
+            OpenF = OpenF UNION ImprovedF;
+
+        ELSE
+
+            FrontierB = SELECT v FROM OpenB:v
+                        WHERE v.@distB == @@minB
+                        POST-ACCUM v.@settledB = true;
+            OpenB = OpenB MINUS FrontierB;
+
+            ToCountB = SELECT p FROM FrontierB:p
+                       WHERE p.@counted == false
+                       POST-ACCUM p.@counted = true;
+            ToCountB = SELECT p FROM ToCountB:p -(KNOWS:e)- Person:c
+                       ACCUM p.@friends += c;
+            U1B = SELECT c FROM ToCountB:p -(COMMENT_HAS_CREATOR_REVERSE>:e1)- Comment:m1 -(REPLY_OF>:e2)- (Post|Comment):m2 -((POST_HAS_CREATOR>|COMMENT_HAS_CREATOR>):e3)- Person:c
+                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
+            U2B = SELECT c FROM ToCountB:p -((POST_HAS_CREATOR_REVERSE>|COMMENT_HAS_CREATOR_REVERSE>):e1)- (Post|Comment):m1 -(REPLY_OF_REVERSE>:e2)- Comment:m2 -(COMMENT_HAS_CREATOR>:e3)- Person:c
+                  ACCUM IF p.@friends.contains(c) THEN p.@interactions += (c -> 1) END;
+            ToCountB = SELECT p FROM ToCountB:p POST-ACCUM p.@friends.clear();
+
+            ImprovedB =
+                SELECT c FROM FrontierB:p -(KNOWS:e)- Person:c
+                WHERE c.@settledB == false AND p.@interactions.get(c) > 0
+                ACCUM c.@candidate += Candidate_Tuple(
+                          p.@distB + CASE WHEN round(40 - sqrt(p.@interactions.get(c))) > 1
+                                          THEN round(40 - sqrt(p.@interactions.get(c)))
+                                          ELSE 1.0 END,
+                          p.id,
+                          p.@hopsB + 1)
+                POST-ACCUM
+                    c.@improved = false,
+                    IF c.@reachedB == false OR c.@candidate.top().dist < c.@distB THEN
+                        c.@reachedB = true,
+                        c.@distB    = c.@candidate.top().dist,
+                        c.@parentB  = c.@candidate.top().parentId,
+                        c.@hopsB    = c.@candidate.top().hops,
+                        c.@improved = true
+                    END,
+                    c.@candidate.clear()
+                HAVING c.@improved == true;
+
+            MeetB = SELECT c FROM ImprovedB:c
+                    WHERE c.@reachedF == true
+                    POST-ACCUM @@mu += c.@distF + c.@distB,
+                               @@meet += Meet_Tuple(c.@distF + c.@distB, c.id),
+                               @@meetCandidates += c;
+
+            OpenB = OpenB UNION ImprovedB;
+        END;
     END;
 
-    // Walk back from person2 to person1 along the parent ids
-    Person2Set = {person2Id};
-    Reached = SELECT t FROM Person2Set:t
-              WHERE t.@reached == true
-              POST-ACCUM @@steps += Step_Tuple(t.@hops, t.id), @@pathWeight += t.@dist;
+    IF @@meet.size() > 0 THEN
+        @@meetId += @@meet.top().personId;
+        @@pathWeight += @@meet.top().cost;
+    END;
 
-    Current = Reached;
+    MeetSet = @@meetCandidates;
+    MeetSet = SELECT m FROM MeetSet:m
+              WHERE @@meet.size() > 0 AND m.id == @@meetId
+              POST-ACCUM @@hopsFm += m.@hopsF,
+                         @@hopsBm += m.@hopsB,
+                         @@steps += Step_Tuple(m.@hopsF, m.id);
+
+    Current = MeetSet;
     WHILE Current.size() > 0 DO
         Current = SELECT p FROM Current:c -(KNOWS:e)- Person:p
-                  WHERE p.id == c.@parentId
-                  POST-ACCUM @@steps += Step_Tuple(p.@hops, p.id);
+                  WHERE p.id == c.@parentF
+                  POST-ACCUM @@steps += Step_Tuple(p.@hopsF, p.id);
+    END;
+
+    Current = MeetSet;
+    WHILE Current.size() > 0 DO
+        Current = SELECT p FROM Current:c -(KNOWS:e)- Person:p
+                  WHERE p.id == c.@parentB
+                  POST-ACCUM @@steps += Step_Tuple(@@hopsFm + @@hopsBm - p.@hopsB, p.id);
     END;
 
     FOREACH step IN @@steps DO
         @@personIdsInPath += step.personId;
     END;
 
-    // No path: print nothing, so the driver gets an empty result (as in the Cypher implementation)
-    IF Reached.size() > 0 THEN
+    IF MeetSet.size() > 0 THEN
         PRINT @@personIdsInPath AS personIdsInPath, @@pathWeight AS pathWeight;
     END;
 }

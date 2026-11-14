@@ -1,28 +1,32 @@
 // Q11. Job referral
 /*
-:params {
-  personId: 10995116277918,
-  countryName: "Hungary",
-  workFromYear: 2011
-}
+:params { personId: 10995116277918, countryName: "Hungary", workFromYear: 2011 }
 */
-MATCH (person:Person)-[:KNOWS*1..2]-(friend:Person)
-WHERE id(person) == $personVid
-  AND id(person) <> id(friend)
-WITH DISTINCT friend
-// The country is reached from the companies and filtered by name; Cypher writes (:Country {name: $countryName})
-MATCH (friend)-[workAt:WORK_AT]->(company:Company)-[:IS_LOCATED_IN]->(country:Country)
-WHERE country.Place.name == $countryName
-  AND workAt.workFrom < $workFromYear
-RETURN
-    friend.Person.id AS personId,
-    friend.Person.firstName AS personFirstName,
-    friend.Person.lastName AS personLastName,
-    company.Organisation.name AS organizationName,
-    workAt.workFrom AS organizationWorkFromYear
-// personId is already an integer (Cypher sorts by toInteger(personId))
-ORDER BY
-    organizationWorkFromYear ASC,
-    personId ASC,
-    organizationName DESC
-LIMIT 10
+// LDBC SNB Interactive v2, IC11: given a start Person, find that Person's friends and friends of friends (excluding
+// the start Person) who started working in some Company in a given Country ($countryName) before a given year
+// ($workFromYear). Return the top 10 Persons, the Company they worked at, and the year they started working there,
+// sorted by that year ascending, Person id ascending and Company name descending.
+//
+// Native nGQL instead of MATCH, so that the Persons are only read for the 10 rows that are returned:
+//   - A Company IS_LOCATED_IN a Country, and the name of a Country is unique among the Countries.
+//   - The VID of a Person is its id plus a constant (the type code in the top bits), so sorting by VID is sorting
+//     by Person id.
+
+// the friends and friends of friends, without the start Person
+GO 1 TO 2 STEPS FROM $personVid OVER KNOWS BIDIRECT WHERE KNOWS._dst != $personVid YIELD DISTINCT KNOWS._dst AS friend
+// the Companies they started working at before the given year
+| GO FROM $-.friend OVER WORK_AT WHERE WORK_AT.workFrom < $workFromYear
+  YIELD $-.friend AS friend, WORK_AT._dst AS company, WORK_AT.workFrom AS organizationWorkFromYear
+// of those, the Companies in the given Country ($^ is the Company, $$ the Country)
+| GO FROM $-.company OVER IS_LOCATED_IN WHERE $$.Place.name == $countryName
+  YIELD $-.friend AS friend, $^.Organisation.name AS organizationName, $-.organizationWorkFromYear AS organizationWorkFromYear
+| ORDER BY $-.organizationWorkFromYear ASC, $-.friend ASC, $-.organizationName DESC
+| LIMIT 10
+// the 10 Persons ($^); every Person has exactly one IS_LOCATED_IN edge
+| GO FROM $-.friend OVER IS_LOCATED_IN
+  YIELD $^.Person.id AS personId,
+        $^.Person.firstName AS personFirstName,
+        $^.Person.lastName AS personLastName,
+        $-.organizationName AS organizationName,
+        $-.organizationWorkFromYear AS organizationWorkFromYear
+| ORDER BY $-.organizationWorkFromYear ASC, $-.personId ASC, $-.organizationName DESC

@@ -2,67 +2,85 @@
 /*
 :params { personId: 4398046511333, firstName: "Jose" }
 */
-// As in Cypher, the persons with the first name are found through the index on Person(firstName), not by reading every
-// person within 3 hops. Their distance is worked out from VID sets of the persons at 1 and at 2 hops:
-//   1 if the person is a direct friend, 2 if the person is 2 hops away, 3 if one of their friends is 1 or 2 hops away.
-// A person at distance k is never also in the set for a smaller k, because the CASE checks the shortest distance first.
-MATCH (p:Person)-[:KNOWS]-(f1)
-WHERE id(p) == $personVid
-WITH p, collect_set(id(f1)) AS dist1
-OPTIONAL MATCH (p)-[:KNOWS*2..2]-(f2)
-WITH dist1, collect_set(id(f2)) AS dist2
-MATCH (friend:Person)
-WHERE friend.Person.firstName == $firstName
-  AND id(friend) <> $personVid
-OPTIONAL MATCH (friend)-[:KNOWS]-(n)
-WITH friend, dist1, dist2, collect_set(id(n)) AS neighbours
-WITH friend,
-     CASE
-         WHEN id(friend) IN dist1 THEN 1
-         WHEN id(friend) IN dist2 THEN 2
-         WHEN any(x IN neighbours WHERE x IN dist1 OR x IN dist2) THEN 3
-         ELSE null
-     END AS distance
-WHERE distance IS NOT NULL
-WITH friend, distance, friend.Person.lastName AS friendLastName, friend.Person.id AS friendId
-ORDER BY
-    distance ASC,
-    friendLastName ASC,
-    friendId ASC
-LIMIT 20
+// LDBC SNB Interactive v2, IC1: given a start Person, find Persons with a given first name ($firstName) that the
+// start Person is connected to (excluding the start Person) by at most 3 steps via the KNOWS relationship. Return
+// those Persons, including the distance (1..3), summaries of their workplaces and places of study, for the top 20
+// sorted by distance ascending, last name ascending and Person id ascending.
+//
+// Native nGQL instead of MATCH. The Persons within 3 steps are a large part of the graph, so the search starts at
+// both ends: the Persons with the first name are found through the index on Person(firstName), and a Person is
+// within 3 steps exactly if one of their friends is the start Person or within 2 steps of it. The distance is then
+// (the smallest distance of such a friend) + 1.
 
-MATCH (friend)-[:IS_LOCATED_IN]->(friendCity:City)
-OPTIONAL MATCH (friend)-[studyAt:STUDY_AT]->(uni:University)-[:IS_LOCATED_IN]->(uniCity:City)
-WITH friend, collect(
-    CASE
-        WHEN uni IS NULL THEN null
-        ELSE [uni.Organisation.name, studyAt.classYear, uniCity.Place.name]
-    END ) AS unis, friendCity, distance
+// the start Person (distance 0) and the Persons 1 and 2 KNOWS steps away. A Person can appear with more than one
+// distance; the smallest one is taken below.
+$varNear =
+    YIELD $personVid AS person, 0 AS distance
+    UNION ALL
+    GO FROM $personVid OVER KNOWS BIDIRECT YIELD DISTINCT KNOWS._dst AS person, 1 AS distance
+    UNION ALL
+    GO 2 STEPS FROM $personVid OVER KNOWS BIDIRECT YIELD DISTINCT KNOWS._dst AS person, 2 AS distance;
 
-OPTIONAL MATCH (friend)-[workAt:WORK_AT]->(company:Company)-[:IS_LOCATED_IN]->(companyCountry:Country)
-WITH friend, collect(
-    CASE
-        WHEN company IS NULL THEN null
-        ELSE [company.Organisation.name, workAt.workFrom, companyCountry.Place.name]
-    END ) AS companies, unis, friendCity, distance
+// the Persons with the first name, without the start Person, and their friends
+$varCandidates =
+    LOOKUP ON Person WHERE Person.firstName == $firstName YIELD id(vertex) AS friend
+    | YIELD $-.friend AS friend WHERE $-.friend != $personVid
+    | GO FROM $-.friend OVER KNOWS BIDIRECT YIELD $-.friend AS friend, KNOWS._dst AS neighbour;
 
-RETURN
-    friend.Person.id AS friendId,
-    friend.Person.lastName AS friendLastName,
-    distance AS distanceFromPerson,
-    friend.Person.birthday AS friendBirthday,
-    friend.Person.creationDate AS friendCreationDate,
-    friend.Person.gender AS friendGender,
-    friend.Person.browserUsed AS friendBrowserUsed,
-    friend.Person.locationIP AS friendLocationIp,
-    // stored as ';'-joined strings
-    split(friend.Person.email, ';') AS friendEmails,
-    split(friend.Person.speaks, ';') AS friendLanguages,
-    friendCity.Place.name AS friendCityName,
-    unis AS friendUniversities,
-    companies AS friendCompanies
-ORDER BY
-    distanceFromPerson ASC,
-    friendLastName ASC,
-    friendId ASC
-LIMIT 20
+// the top 20 of those Persons that are at most 3 steps away
+$varTop =
+    YIELD $varCandidates.friend AS friend, $varNear.distance + 1 AS distance
+    FROM $varCandidates INNER JOIN $varNear ON $varCandidates.neighbour == $varNear.person
+    | GROUP BY $-.friend YIELD $-.friend AS friend, min($-.distance) AS distance
+    // the Person ($^) and the City it is located in ($$); every Person has exactly one IS_LOCATED_IN edge
+    | GO FROM $-.friend OVER IS_LOCATED_IN
+      YIELD $-.friend AS friend,
+            $-.distance AS distanceFromPerson,
+            $^.Person.id AS friendId,
+            $^.Person.lastName AS friendLastName,
+            $^.Person.birthday AS friendBirthday,
+            $^.Person.creationDate AS friendCreationDate,
+            $^.Person.gender AS friendGender,
+            $^.Person.browserUsed AS friendBrowserUsed,
+            $^.Person.locationIP AS friendLocationIp,
+            // stored as ';'-joined strings
+            split($^.Person.email, ';') AS friendEmails,
+            split($^.Person.speaks, ';') AS friendLanguages,
+            $$.Place.name AS friendCityName
+    | ORDER BY $-.distanceFromPerson ASC, $-.friendLastName ASC, $-.friendId ASC
+    | LIMIT 20;
+
+// one row per Person with the list of their universities and the list of their companies.
+// (This is one statement on purpose: a variable that is only read a few statements later came back empty.)
+$varOrganisations =
+    // every Person once, so that Persons without universities and companies are kept (collect() leaves out NULL)
+    (YIELD $varTop.friend AS friend, NULL AS university, NULL AS company
+     UNION ALL
+     // the universities: [name, class year, city] ($$ is the University, then the City it is located in)
+     GO FROM $varTop.friend OVER STUDY_AT
+     YIELD $varTop.friend AS friend, STUDY_AT._dst AS organisation, $$.Organisation.name AS name, STUDY_AT.classYear AS classYear
+     | GO FROM $-.organisation OVER IS_LOCATED_IN
+       YIELD $-.friend AS friend, [$-.name, $-.classYear, $$.Place.name] AS university, NULL AS company
+     UNION ALL
+     // the companies: [name, year the Person started, country] ($$ is the Company, then the Country it is located in)
+     GO FROM $varTop.friend OVER WORK_AT
+     YIELD $varTop.friend AS friend, WORK_AT._dst AS organisation, $$.Organisation.name AS name, WORK_AT.workFrom AS workFrom
+     | GO FROM $-.organisation OVER IS_LOCATED_IN
+       YIELD $-.friend AS friend, NULL AS university, [$-.name, $-.workFrom, $$.Place.name] AS company)
+    | GROUP BY $-.friend YIELD $-.friend AS friend, collect($-.university) AS universities, collect($-.company) AS companies;
+
+YIELD $varTop.friendId AS friendId,
+      $varTop.friendLastName AS friendLastName,
+      $varTop.distanceFromPerson AS distanceFromPerson,
+      $varTop.friendBirthday AS friendBirthday,
+      $varTop.friendCreationDate AS friendCreationDate,
+      $varTop.friendGender AS friendGender,
+      $varTop.friendBrowserUsed AS friendBrowserUsed,
+      $varTop.friendLocationIp AS friendLocationIp,
+      $varTop.friendEmails AS friendEmails,
+      $varTop.friendLanguages AS friendLanguages,
+      $varTop.friendCityName AS friendCityName,
+      $varOrganisations.universities AS friendUniversities,
+      $varOrganisations.companies AS friendCompanies
+FROM $varTop INNER JOIN $varOrganisations ON $varTop.friend == $varOrganisations.friend
+| ORDER BY $-.distanceFromPerson ASC, $-.friendLastName ASC, $-.friendId ASC

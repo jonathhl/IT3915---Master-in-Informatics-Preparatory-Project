@@ -2,33 +2,32 @@
 /*
 :params { personId: 4398046511268, maxDate: 1289908800000 }
 */
-// Cypher writes WITH collect(DISTINCT friend) AS friends UNWIND friends AS friend; WITH DISTINCT friend gives
-// the same rows. The friends can have millions of messages (about 3 million on SF3), and building the full result
-// rows for all of them before sorting ran out of memory, so the messages are sorted and cut to 20 first, and the
-// other columns are only read for those 20 (the same result as sorting the full rows).
-MATCH (root:Person)-[:KNOWS*1..2]-(friend:Person)
-WHERE id(root) == $personVid
-  AND id(friend) <> id(root)
-WITH DISTINCT friend
-// Cypher filters on message.creationDate. The HAS_CREATOR edge has the same date as its message, and a filter on an
-// edge property runs in storaged, so messages that are too new are never read (see IC2).
-MATCH (friend)<-[hasCreator:HAS_CREATOR]-(message:Message)
-WHERE hasCreator.creationDate < $maxDate
-WITH friend, message,
-     message.Message.creationDate AS commentOrPostCreationDate,
-     message.Message.id AS commentOrPostId
-// ORDER BY accepts only column aliases: commentOrPostId is message.id (Cypher sorts by message.id)
-ORDER BY
-    commentOrPostCreationDate DESC,
-    commentOrPostId ASC
-LIMIT 20
-RETURN
-    friend.Person.id AS personId,
-    friend.Person.firstName AS personFirstName,
-    friend.Person.lastName AS personLastName,
-    commentOrPostId,
-    coalesce(message.Message.content, message.Post.imageFile) AS commentOrPostContent,
-    commentOrPostCreationDate
-ORDER BY
-    commentOrPostCreationDate DESC,
-    commentOrPostId ASC
+// LDBC SNB Interactive v2, IC9: given a start Person, find the most recent Messages created by that Person's
+// friends or friends of friends (excluding the start Person) before a given date ($maxDate, exclusive). Return the
+// top 20 Messages, sorted by creation date descending and Message id ascending.
+//
+// Native nGQL instead of MATCH. The Persons at 1 or 2 KNOWS hops have a few million Messages between them, and
+// only 20 are returned, so the 20 are chosen from the HAS_CREATOR edges alone, and only those 20 Messages and their
+// creators are read:
+//   - HAS_CREATOR.creationDate is the creation date of the Message (loaded from the same column; IU6 and IU7 write
+//     both), so the date filter and the sort do not read the Message vertices.
+//   - The VID of a Message is its id plus a constant (the type code in the top bits), so sorting by VID is sorting
+//     by Message id.
+
+// the friends and friends of friends, without the start Person
+GO 1 TO 2 STEPS FROM $personVid OVER KNOWS BIDIRECT WHERE KNOWS._dst != $personVid YIELD DISTINCT KNOWS._dst AS friend
+// their Messages created before $maxDate (under REVERSELY, _dst is the Message)
+| GO FROM $-.friend OVER HAS_CREATOR REVERSELY WHERE HAS_CREATOR.creationDate < $maxDate
+  YIELD HAS_CREATOR.creationDate AS creationDate, HAS_CREATOR._dst AS message
+| ORDER BY $-.creationDate DESC, $-.message ASC
+| LIMIT 20
+// the 20 Messages ($^) and their creators ($$)
+| GO FROM $-.message OVER HAS_CREATOR
+  YIELD $$.Person.id AS personId,
+        $$.Person.firstName AS personFirstName,
+        $$.Person.lastName AS personLastName,
+        $^.Message.id AS commentOrPostId,
+        // a Post without content has an image file instead
+        CASE WHEN $^.Message.content IS NOT NULL THEN $^.Message.content ELSE $^.Post.imageFile END AS commentOrPostContent,
+        $^.Message.creationDate AS commentOrPostCreationDate
+| ORDER BY $-.commentOrPostCreationDate DESC, $-.commentOrPostId ASC

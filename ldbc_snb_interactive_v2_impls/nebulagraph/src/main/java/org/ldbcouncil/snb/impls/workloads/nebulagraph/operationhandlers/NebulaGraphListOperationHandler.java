@@ -5,9 +5,11 @@ import org.ldbcouncil.snb.driver.DbException;
 import org.ldbcouncil.snb.driver.Operation;
 import org.ldbcouncil.snb.driver.ResultReporter;
 import org.ldbcouncil.snb.impls.workloads.nebulagraph.NebulaGraphDbConnectionState;
+import org.ldbcouncil.snb.impls.workloads.nebulagraph.NebulaGraphQueryStore;
 import org.ldbcouncil.snb.impls.workloads.operationhandlers.ListOperationHandler;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +32,11 @@ public abstract class NebulaGraphListOperationHandler<TOperation extends Operati
         final Map<String, Object> parameters = getParameters( state, operation );
         state.logQuery( operation.getClass().getSimpleName(), query );
 
-        final ResultSet resultSet = state.execute( query, parameters );
+        // openCypher (MATCH) queries get their values as server-side parameters; native nGQL queries do not accept
+        // parameters as VIDs, so their values are pasted into the text
+        final ResultSet resultSet = NebulaGraphQueryStore.isNative( query )
+                ? state.execute( NebulaGraphQueryStore.substitute( query, parameters ), Collections.emptyMap() )
+                : state.execute( query, parameters );
         final List<TOperationResult> results = new ArrayList<>();
         for ( int i = 0; i < resultSet.rowsSize(); i++ )
         {

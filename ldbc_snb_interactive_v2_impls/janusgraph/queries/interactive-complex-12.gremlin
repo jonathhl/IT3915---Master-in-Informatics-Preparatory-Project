@@ -17,34 +17,63 @@ while (ids.size() <= cap && stream.hasNext()) {
 }
 stream.close()
 def tagged = ids.size() <= cap ? ids : null
+if (tagged != null && tagged.isEmpty()) { return [] }
+
+def friends = g.V().has('Person', 'ldbcId', personId).both('KNOWS').dedup().id().toList()
+if (friends.isEmpty()) { return [] }
+
+def commentsByFriend = [:]
+long commentCount = 0
+friends.each { friend ->
+    def comments = g.V(friend).inE('HAS_CREATOR').has('isPost', false).outV().id().toList()
+    if (comments) {
+        commentsByFriend[friend] = comments
+        commentCount += comments.size()
+    }
+}
+if (commentsByFriend.isEmpty()) { return [] }
 
 def matchesByParent = [:]
 def replyCount = [:]
 def tagsByFriend = [:]
 
-g.V().has('Person', 'ldbcId', personId).both('KNOWS').dedup().id().toList().each { friend ->
-    def parents = g.V(friend).inE('HAS_CREATOR').has('isPost', false).outV().out('REPLY_OF').id().toList()
-    def unknown = parents.findAll {
-        !matchesByParent.containsKey(it) && (tagged == null || tagged.contains(it))
-    } as Set
-    if (unknown) {
-        unknown.each { matchesByParent[it] = [] }
-        g.V(unknown.toList()).as('parent').
-          out('HAS_TAG').id().filter { tags.contains(it.get()) }.as('tag').
-          select('parent', 'tag').by(id()).by().
-          forEachRemaining { matchesByParent[it['parent']] << it['tag'] }
-        def matched = unknown.findAll { matchesByParent[it] }
-        if (matched) {
-            def posts = g.V(matched.toList()).hasLabel('Post').id().toSet()
-            matched.each { if (!posts.contains(it)) { matchesByParent[it] = [] } }
-        }
+def resolve = { parents ->
+    def unknown = parents.findAll { !matchesByParent.containsKey(it) }
+    if (!unknown) { return }
+    unknown.each { matchesByParent[it] = [] }
+    g.V(unknown.toList()).as('parent').
+      out('HAS_TAG').id().filter { tags.contains(it.get()) }.as('tag').
+      select('parent', 'tag').by(id()).by().
+      forEachRemaining { matchesByParent[it['parent']] << it['tag'] }
+    def matched = unknown.findAll { matchesByParent[it] }
+    if (matched) {
+        def posts = g.V(matched.toList()).hasLabel('Post').id().toSet()
+        matched.each { if (!posts.contains(it)) { matchesByParent[it] = [] } }
     }
-    parents.each { parent ->
-        def matches = matchesByParent[parent]
-        if (matches) {
-            replyCount[friend] = (replyCount[friend] ?: 0L) + 1
-            tagsByFriend.computeIfAbsent(friend) { new HashSet() }.addAll(matches)
-        }
+}
+def record = { friend, parent ->
+    def matches = matchesByParent[parent]
+    if (matches) {
+        replyCount[friend] = (replyCount[friend] ?: 0L) + 1
+        tagsByFriend.computeIfAbsent(friend) { new HashSet() }.addAll(matches)
+    }
+}
+
+if (tagged != null && tagged.size() < commentCount) {
+    def friendOfComment = [:]
+    commentsByFriend.each { friend, comments -> comments.each { friendOfComment[it] = friend } }
+    def hits = []
+    g.V(tagged.toList()).
+      inE('REPLY_OF').
+      project('parent', 'comment').by(inV().id()).by(outV().id()).
+      forEachRemaining { if (friendOfComment.containsKey(it['comment'])) { hits << it } }
+    resolve(hits.collect { it['parent'] } as Set)
+    hits.each { record(friendOfComment[it['comment']], it['parent']) }
+} else {
+    commentsByFriend.each { friend, comments ->
+        def parents = g.V(comments).out('REPLY_OF').id().toList()
+        resolve(parents.findAll { tagged == null || tagged.contains(it) } as Set)
+        parents.each { record(friend, it) }
     }
 }
 

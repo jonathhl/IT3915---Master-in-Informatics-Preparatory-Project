@@ -29,7 +29,7 @@ import static org.ldbcouncil.snb.impls.workloads.nebulagraph.converter.NebulaGra
  *   - inserts and deletes paste all values into the query text (NebulaGraphQueryStore.substitute), because
  *     NebulaGraph rejects server-side parameters as VIDs in INSERT and DELETE (Cypher does this for its deletes)
  *   - DEL 1, 4, 6, 7 first find the vertices and then delete them (NebulaGraphCascadeDeleteOperationHandler)
- *   - IC14 runs a bidirectional Dijkstra in the client (NebulaGraphTrustedConnectionPaths), like JanusGraph
+ *   - IC14 runs a bidirectional Dijkstra in the client (NebulaGraphTrustedConnectionPaths)
  *   - results are NebulaGraph values, read with the helpers in NebulaGraphConverter
  */
 public class NebulaGraphDb extends BaseDb<NebulaGraphQueryStore>

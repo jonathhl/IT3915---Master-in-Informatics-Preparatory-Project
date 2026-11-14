@@ -30,7 +30,7 @@ export NEBULA_SPACE=${NEBULA_SPACE:-ldbc_snb}
 export NEBULA_PARTITIONS=${NEBULA_PARTITIONS:-2}
 
 # RocksDB block cache of storaged in MB. The image default is only 4 MB; set this to fit the VM.
-export NEBULA_ROCKSDB_BLOCK_CACHE=${NEBULA_ROCKSDB_BLOCK_CACHE:-4096}
+export NEBULA_ROCKSDB_BLOCK_CACHE=${NEBULA_ROCKSDB_BLOCK_CACHE:-32768}
 # Memory limit of the graphd container. graphd's memory tracker reads this limit and cancels a query with a memory
 # error once graphd would use more than 80 % of it. Without a limit the tracker cannot work, and one runaway query
 # used 224 GiB of the VM's memory during testing.

@@ -16,6 +16,10 @@ CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
 
     Start = {personId};
 
+    Unused1 =
+        SELECT f FROM Start:s -(KNOWS:e)- Person:f
+        POST-ACCUM f.@knowsPerson = true;
+
     Posts    = SELECT m FROM Start:s -(POST_HAS_CREATOR_REVERSE>:e)- Post:m;
     Comments = SELECT m FROM Start:s -(COMMENT_HAS_CREATOR_REVERSE>:e)- Comment:m;
 
@@ -37,11 +41,6 @@ CREATE QUERY interactive_complex_7(VERTEX<Person> personId) FOR GRAPH ldbc_snb_t
             liker.@messageId        = liker.@latestLike.top().msgId,
             liker.@messageContent   = liker.@latestLike.top().msgContent,
             liker.@minutesLatency   = (liker.@latestLike.top().likeTime - liker.@latestLike.top().msgCreationDate) / 60000;
-
-    Unused1 =
-        SELECT liker FROM Likers:liker -(KNOWS:e)- Person:p
-        WHERE p == personId
-        ACCUM liker.@knowsPerson += true;
 
     Result =
         SELECT liker FROM Likers:liker

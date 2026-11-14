@@ -6,20 +6,19 @@
   endDate: 1277856000000
 }
 */
-// one chained path instead of Cypher's two comma-separated patterns (see IC6 for why)
-MATCH (person:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(postTag:`Tag`)
+// The posts are matched from the bound friends in a separate MATCH, so the date filter is on the first step of that
+// pattern (as in IC2 and IC3). The HAS_CREATOR edge has the same date as its post, and a filter on an edge property
+// runs in storaged. Posts from $endDate on count neither as valid nor as invalid, so they are never read.
+// A friend is matched once and a post has one creator and a tag once, so every (post, tag) row is already unique
+// and no DISTINCT is needed.
+MATCH (person:Person)-[:KNOWS]-(friend:Person)
 WHERE id(person) == $personVid
-WITH DISTINCT postTag, post
+WITH friend
+MATCH (friend)<-[hasCreator:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(postTag:`Tag`)
+WHERE hasCreator.creationDate < $endDate
 WITH postTag,
-     // Cypher writes $endDate > post.creationDate >= $startDate; NebulaGraph does not support chained comparisons
-     CASE
-       WHEN post.Message.creationDate >= $startDate AND post.Message.creationDate < $endDate THEN 1
-       ELSE 0
-     END AS valid,
-     CASE
-       WHEN post.Message.creationDate < $startDate THEN 1
-       ELSE 0
-     END AS inValid
+     CASE WHEN hasCreator.creationDate >= $startDate THEN 1 ELSE 0 END AS valid,
+     CASE WHEN hasCreator.creationDate < $startDate THEN 1 ELSE 0 END AS inValid
 WITH postTag, sum(valid) AS postCount, sum(inValid) AS inValidPostCount
 WHERE postCount > 0 AND inValidPostCount == 0
 RETURN postTag.`Tag`.name AS tagName, postCount

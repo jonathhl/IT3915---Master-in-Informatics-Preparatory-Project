@@ -24,50 +24,28 @@ g.V(others.toList()).project('vertex', 'ldbcId', 'birthday').by(id()).by('ldbcId
   }
 if (candidates.isEmpty()) { return [] }
 
-candidates.each { it.posts = g.V(it.vertex).inE('HAS_CREATOR').has('isPost', true).count().next() }
-def postsOfCandidates = candidates.sum { it.posts }
-def taggedMessages = interests ? g.V(interests.toList()).inE('HAS_TAG').count().next() : 0L
-
-def top
-if (taggedMessages < postsOfCandidates) {
-    def candidateIds = candidates.collect { it.vertex } as Set
-    def common = [:]
-    if (interests) {
-        g.V(interests.toList()).in('HAS_TAG').dedup().
-          outE('HAS_CREATOR').has('isPost', true).inV().id().
-          forEachRemaining { if (candidateIds.contains(it)) { common[it] = (common[it] ?: 0L) + 1 } }
-    }
-    top = candidates.collect { [2 * (common[it.vertex] ?: 0L) - it.posts, it.ldbcId, it.vertex] }.
-      sort { a, b -> (b[0] <=> a[0]) ?: (a[1] <=> b[1]) }.
-      take(10)
-} else {
-    candidates.sort { a, b -> (b.posts <=> a.posts) ?: (a.ldbcId <=> b.ldbcId) }
-    def ranksBelow = { x, y -> (x[0] <=> y[0]) ?: (y[1] <=> x[1]) }
-    def heap = new PriorityQueue<List>(11, ranksBelow as Comparator)
-    for (row in candidates) {
-        if (heap.size() == 10 && ranksBelow([row.posts, row.ldbcId], heap.peek()) < 0) { break }
-        def scores = g.V(row.vertex).inE('HAS_CREATOR').has('isPost', true).outV().
-          choose(out('HAS_TAG').id().filter { interests.contains(it.get()) }, constant(1L), constant(-1L))
-        long score = 0
-        long remaining = row.posts
-        boolean pruned = false
-        while (scores.hasNext()) {
-            score += scores.next()
-            remaining--
-            if (heap.size() == 10 && ranksBelow([score + remaining, row.ldbcId], heap.peek()) < 0) {
-                pruned = true
-                break
-            }
-        }
-        scores.close()
-        if (!pruned) {
-            heap.add([score, row.ldbcId, row.vertex])
-            if (heap.size() > 10) { heap.poll() }
-        }
-    }
-    top = heap.toList()
+def candidateOfPost = [:]
+candidates.each { candidate ->
+    candidate.posts = 0L
+    candidate.common = 0L
+    g.V(candidate.vertex).inE('HAS_CREATOR').has('isPost', true).outV().id().
+      forEachRemaining {
+        candidateOfPost[it] = candidate
+        candidate.posts++
+      }
 }
-if (top.isEmpty()) { return [] }
+if (interests && !candidateOfPost.isEmpty()) {
+    def counted = [] as Set
+    g.V(interests.toList()).inE('HAS_TAG').outV().id().
+      forEachRemaining {
+        def candidate = candidateOfPost[it]
+        if (candidate != null && counted.add(it)) { candidate.common++ }
+      }
+}
+
+def top = candidates.collect { [2 * it.common - it.posts, it.ldbcId, it.vertex] }.
+  sort { a, b -> (b[0] <=> a[0]) ?: (a[1] <=> b[1]) }.
+  take(10)
 
 def scoreOf = top.collectEntries { [(it[2]): it[0]] }
 g.V(scoreOf.keySet().toList()).

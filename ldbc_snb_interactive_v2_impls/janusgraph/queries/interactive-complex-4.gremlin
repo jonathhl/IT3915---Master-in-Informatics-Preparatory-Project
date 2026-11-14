@@ -2,21 +2,35 @@
 /*
 bindings: [ personId: 4398046511333, startDate: 1275350400000, endDate: 1277856000000 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  both('KNOWS').dedup().
+def friends = g.V().has('Person', 'ldbcId', personId).both('KNOWS').dedup().id().toList()
+if (friends.isEmpty()) { return [] }
+
+def postCount = [:]
+g.V(friends).
   inE('HAS_CREATOR').
   has('isPost', true).
-  has('creationDate', lt(endDate)).as('created').
+  has('creationDate', gte(startDate)).has('creationDate', lt(endDate)).
   outV().
-  out('HAS_TAG').
-  group().
-    by().
-    by(select('created').values('creationDate').fold()).
-  unfold().
-  not(select(values).unfold().is(lt(startDate))).
+  out('HAS_TAG').id().
+  forEachRemaining { postCount[it] = (postCount[it] ?: 0L) + 1 }
+if (postCount.isEmpty()) { return [] }
+
+def older = g.V(friends).
+  inE('HAS_CREATOR').
+  has('isPost', true).
+  has('creationDate', lt(startDate)).
+  outV().
+  out('HAS_TAG').id()
+while (!postCount.isEmpty() && older.hasNext()) {
+    postCount.remove(older.next())
+}
+older.close()
+if (postCount.isEmpty()) { return [] }
+
+g.V(postCount.keySet().toList()).
   project('tagName', 'postCount').
-    by(select(keys).values('name')).
-    by(select(values).count(local)).
+    by('name').
+    by(map { postCount[it.get().id()] }).
   order().
     by(select('postCount'), desc).
     by(select('tagName'), asc).

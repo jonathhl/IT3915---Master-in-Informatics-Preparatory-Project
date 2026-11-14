@@ -27,13 +27,21 @@ if (!level1.isEmpty()) {     // needed because g.V([]) would return every vertex
 }
 
 def distance = [:]   // vertex id -> distance, only for persons with the given first name
+def unknown = []
 for (candidate in candidates) {
     if (level1.contains(candidate)) {
         distance[candidate] = 1
     } else if (level2.contains(candidate)) {
         distance[candidate] = 2
-    } else if (!level2.isEmpty() && g.V(candidate).both('KNOWS').id().toList().any { level2.contains(it) }) {
-        distance[candidate] = 3
+    } else {
+        unknown << candidate
+    }
+}
+if (distance.size() < 20 && !level2.isEmpty()) {
+    for (candidate in unknown) {
+        if (g.V(candidate).both('KNOWS').id().toList().any { level2.contains(it) }) {
+            distance[candidate] = 3
+        }
     }
 }
 if (distance.isEmpty()) {

@@ -2,19 +2,35 @@
 /*
 bindings: [ personId: 10995116277795 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  in('HAS_CREATOR').
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) { return [] }
+
+def newest = g.V(start).
+  local(inE('HAS_CREATOR').
+        order().by('creationDate', desc).
+        limit(10)).
+  project('date', 'message').
+    by('creationDate').
+    by(outV().id()).
+  toList()
+if (newest.isEmpty()) { return [] }
+
+def keep = newest.collect { it['message'] } as Set
+if (newest.size() == 10) {
+    def cutoff = newest.collect { it['date'] }.min()
+    keep.addAll(g.V(start).inE('HAS_CREATOR').has('creationDate', cutoff).outV().id().toList())
+}
+
+g.V(keep.toList()).
   order().
     by('creationDate', desc).
-    by('ldbcId', asc).
+    by('ldbcId', desc).
   limit(10).as('message').
-  // follow REPLY_OF up to the post that started the thread (0 steps if the message is a post)
   until(hasLabel('Post')).repeat(out('REPLY_OF')).as('post').
   out('HAS_CREATOR').as('author').
   project('messageId', 'messageContent', 'messageCreationDate',
           'postId', 'personId', 'personFirstName', 'personLastName').
     by(select('message').values('ldbcId')).
-    // imageFile first, then content (same order as the Cypher query)
     by(select('message').coalesce(values('imageFile'), values('content'))).
     by(select('message').values('creationDate')).
     by(select('post').values('ldbcId')).
@@ -23,4 +39,4 @@ g.V().has('Person', 'ldbcId', personId).
     by(select('author').values('lastName')).
   order().
     by(select('messageCreationDate'), desc).
-    by(select('messageId'), asc)
+    by(select('messageId'), desc)

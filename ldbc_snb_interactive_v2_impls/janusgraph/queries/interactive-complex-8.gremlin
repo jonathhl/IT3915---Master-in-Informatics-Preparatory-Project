@@ -2,10 +2,23 @@
 /*
 bindings: [ personId: 143 ]
 */
-g.V().has('Person', 'ldbcId', personId).
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) { return [] }
+
+def replies = g.V(start).
   in('HAS_CREATOR').
-  // comments replying to the person's messages
-  in('REPLY_OF').hasLabel('Comment').
+  inE('REPLY_OF').
+  project('date', 'comment').
+    by('creationDate').
+    by(outV().id()).
+  toList()
+if (replies.isEmpty()) { return [] }
+
+replies.sort { a, b -> b['date'] <=> a['date'] }
+def cutoff = replies[Math.min(20, replies.size()) - 1]['date']
+def keep = replies.takeWhile { it['date'] >= cutoff }.collect { it['comment'] }
+
+g.V(keep).
   order().
     by('creationDate', desc).
     by('ldbcId', asc).

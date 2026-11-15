@@ -1,29 +1,49 @@
 # IS2. Recent messages of a person
 #
 # :params { personId: 10995116277795 }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: return the last 10 Messages of the Person. For each Message, return it together with
+# the Post that starts its thread and the author of that Post (for a Post, that is the Post
+# itself). Sort by Message creationDate descending, then Message id descending.
+#
+# The previous version collected all Messages of the Person into one list and sorted it inside
+# a rule, which Cozo's magic-set rewrite evaluated once per result Message. Here the Messages
+# are sorted once by :order/:limit, and content and thread are looked up for the 10 result
+# rows only.
+#
+# Ephemeral relation (prefix _), only lives for the duration of this script:
+#   _recent{m => d}  the 10 result Messages with their creationDate
 
-cand[messageCreationDate, messageId] :=
-    *post_hasCreator{person: $personId, post: messageId, creationDate: messageCreationDate}
-cand[messageCreationDate, messageId] :=
-    *comment_hasCreator{person: $personId, comment: messageId, creationDate: messageCreationDate}
-allCand[collect(e)] := cand[d, m], e = [-d, m]
-recent[messageCreationDate, messageId] := allCand[l], s = sorted(l),
-    i in int_range(0, min(10, length(s))), e = get(s, i),
-    messageCreationDate = -get(e, 0), messageId = get(e, 1)
+{
+    ?[d, m] := *post_hasCreator{person: $personId, post: m, creationDate: d}
+    ?[d, m] := *comment_hasCreator{person: $personId, comment: m, creationDate: d}
 
-body[m, messageContent] := recent[d, m], *post{id: m, content, imageFile},
-    messageContent = coalesce(imageFile, content)
-body[m, messageContent] := recent[d, m], *comment{id: m, content: messageContent}
+    # Spec sort order: creationDate descending, Message id descending, limit 10
+    :order -d, -m
+    :limit 10
+    :replace _recent {m: Int => d: Int}
+}
+{
+    # Spec: the content of a Message, or the imageFile of a Post that only has an image
+    body[m, messageContent] := *_recent{m}, *post{id: m, content, imageFile},
+        messageContent = coalesce(content, imageFile)
+    body[m, messageContent] := *_recent{m}, *comment{id: m, content: messageContent}
 
-thread[m, ancestor] := recent[d, m], ancestor = m
-thread[m, ancestor] := thread[m, c], *comment_replyOf{comment: c, parent: ancestor}
+    # Follow replyOf from each Message up to the Post of its thread. Only a Post has a
+    # post_hasCreator row, so the join below keeps the root of each chain
+    thread[m, ancestor] := *_recent{m}, ancestor = m
+    thread[m, ancestor] := thread[m, c], *comment_replyOf{comment: c, parent: ancestor}
 
-?[messageId, messageContent, messageCreationDate, originalPostId, originalPostAuthorId,
-  originalPostAuthorFirstName, originalPostAuthorLastName] :=
-    recent[messageCreationDate, messageId],
-    body[messageId, messageContent],
-    thread[messageId, originalPostId],
-    *post_hasCreator{post: originalPostId, person: originalPostAuthorId},
-    *person{id: originalPostAuthorId, firstName: originalPostAuthorFirstName, lastName: originalPostAuthorLastName}
+    ?[messageId, messageContent, messageCreationDate, originalPostId, originalPostAuthorId,
+      originalPostAuthorFirstName, originalPostAuthorLastName] :=
+        *_recent{m: messageId, d: messageCreationDate},
+        body[messageId, messageContent],
+        thread[messageId, originalPostId],
+        *post_hasCreator{post: originalPostId, person: originalPostAuthorId},
+        *person{id: originalPostAuthorId, firstName: originalPostAuthorFirstName, lastName: originalPostAuthorLastName}
 
-:order -messageCreationDate, messageId
+    :order -messageCreationDate, -messageId
+}

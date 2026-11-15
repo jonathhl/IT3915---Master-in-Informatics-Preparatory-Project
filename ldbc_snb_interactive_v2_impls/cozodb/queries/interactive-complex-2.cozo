@@ -1,29 +1,45 @@
 # IC2. Recent messages by your friends
 #
 # :params { personId: 10995116278009, maxDate: 1287230400000 }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: for the start Person, find the most recent Messages of all of their friends that were
+# created before $maxDate (exclusive). Return the top 20, sorted by creationDate descending,
+# then Message id ascending.
+#
+# The previous version collected all candidate Messages into one list and sorted it inside a
+# rule. Cozo's magic-set rewrite evaluated that sort once per result Message. Here the
+# candidates are sorted once by :order/:limit, and the content is looked up for the 20 result
+# rows only.
+#
+# Ephemeral relation (prefix _), only lives for the duration of this script:
+#   _recent{m => d, p}  the 20 result Messages with creationDate and creator
 
-friend[f] := *knows{person1: $personId, person2: f}
+{
+    # knows holds both directions of every friendship
+    friend[f] := *knows{person1: $personId, person2: f}
 
-cand[messageCreationDate, messageId, personId] :=
-    friend[personId],
-    *post_hasCreator{person: personId, post: messageId, creationDate: messageCreationDate},
-    messageCreationDate < $maxDate
-cand[messageCreationDate, messageId, personId] :=
-    friend[personId],
-    *comment_hasCreator{person: personId, comment: messageId, creationDate: messageCreationDate},
-    messageCreationDate < $maxDate
-allCand[collect(e)] := cand[d, m, p], e = [-d, m, p]
-recent[messageCreationDate, messageId, personId] := allCand[l], s = sorted(l),
-    i in int_range(0, min(20, length(s))), e = get(s, i),
-    messageCreationDate = -get(e, 0), messageId = get(e, 1), personId = get(e, 2)
+    # $maxDate is a constant, so it bounds the range read from the (person, creationDate) indices
+    ?[d, m, p] := friend[p], *post_hasCreator{person: p, post: m, creationDate: d}, d < $maxDate
+    ?[d, m, p] := friend[p], *comment_hasCreator{person: p, comment: m, creationDate: d}, d < $maxDate
 
-body[m, messageContent] := recent[d, m, p], *post{id: m, content, imageFile},
-    messageContent = coalesce(content, imageFile)
-body[m, messageContent] := recent[d, m, p], *comment{id: m, content: messageContent}
+    # Spec sort order: creationDate descending, Message id ascending, limit 20
+    :order -d, m
+    :limit 20
+    :replace _recent {m: Int => d: Int, p: Int}
+}
+{
+    # Spec: the content of a Message, or the imageFile of a Post that only has an image
+    body[m, messageContent] := *_recent{m}, *post{id: m, content, imageFile},
+        messageContent = coalesce(content, imageFile)
+    body[m, messageContent] := *_recent{m}, *comment{id: m, content: messageContent}
 
-?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
-    recent[messageCreationDate, messageId, personId],
-    body[messageId, messageContent],
-    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+    ?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
+        *_recent{m: messageId, d: messageCreationDate, p: personId},
+        body[messageId, messageContent],
+        *person{id: personId, firstName: personFirstName, lastName: personLastName}
 
-:order -messageCreationDate, messageId
+    :order -messageCreationDate, messageId
+}

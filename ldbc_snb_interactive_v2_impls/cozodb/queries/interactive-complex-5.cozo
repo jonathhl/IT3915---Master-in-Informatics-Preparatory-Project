@@ -1,19 +1,47 @@
 # IC5. New groups
 #
 # :params { personId: 6597069766734, minDate: 1288612800000 }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: for the start Person, consider their friends and friends of friends (excluding the
+# start Person) and the Forums each of them joined after $minDate. For each such Forum, count
+# the Posts in it that were created by the Persons who joined it after $minDate. Return the
+# top 20 Forums, sorted by postCount descending, then Forum id ascending. Forums without
+# such Posts have postCount 0.
+#
+# The previous version first read the join date of every Forum membership of every candidate
+# Person. Most of these Forums have postCount 0 and can only appear in the result if fewer
+# than 20 Forums have a Post. This version starts from the Posts of the candidate Persons
+# instead and checks the membership of the creator by key. The memberships are only read in
+# full when fewer than 20 Forums have a Post, to fill the result with postCount 0 Forums.
 
+# Friends and friends of friends, without the start Person. knows holds both directions
 hop1[f] := *knows{person1: $personId, person2: f}
 friend[f] := hop1[f]
 friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
 
-member[forum, f] := friend[f], *forum_hasMember{person: f, forum, creationDate: joinDate}, joinDate > $minDate
-post[forum, p] := friend[f], *post_hasCreator{person: f, post: p}, *forum_containerOf{post: p, forum}, member[forum, f]
-hasPost[forum] := post[forum, p]
-postTotal[forum, count(p)] := post[forum, p]
-forumCount[forum, n] := postTotal[forum, n]
-forumCount[forum, n] := member[forum, f], not hasPost[forum], n = 0
+# Posts of a candidate Person in a Forum which that Person joined after $minDate
+post[forum, p] := friend[f], *post_hasCreator{person: f, post: p}, *forum_containerOf{post: p, forum},
+    *forum_hasMember{forum, person: f, creationDate: joinDate}, joinDate > $minDate
+counted[forum, count(p)] := post[forum, p]
+
+# All Forums in counted have postCount >= 1, so with at least 20 of them no Forum with
+# postCount 0 can be in the top 20
+numCounted[count(forum)] := counted[forum, _]
+enough[x] := numCounted[n], n >= 20, x = 0
+
+# Otherwise: the Forums that a candidate Person joined after $minDate and that have no such Post
+empty[forum] := not enough[0], friend[f],
+    *forum_hasMember{person: f, forum, creationDate: joinDate}, joinDate > $minDate,
+    not counted[forum, _]
+
+forumCount[forum, n] := counted[forum, n]
+forumCount[forum, n] := empty[forum], n = 0
 
 ?[forumTitle, postCount, forumId] := forumCount[forumId, postCount], *forum{id: forumId, title: forumTitle}
 
+# Spec sort order: postCount descending, Forum id ascending, limit 20
 :order -postCount, forumId
 :limit 20

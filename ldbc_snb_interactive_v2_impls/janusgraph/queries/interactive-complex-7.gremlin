@@ -2,41 +2,53 @@
 /*
 bindings: [ personId: 4398046511268 ]
 */
-g.V().has('Person', 'ldbcId', personId).
-  // remember the person's friends for isNew (side effects are kept through group(), path labels are not)
-  sideEffect(both('KNOWS').aggregate('friends')).
-  in('HAS_CREATOR').as('message').
-  inE('LIKES').as('like').
-  outV().as('liker').
-  select('liker', 'like', 'message').
-  // liker -> all of their likes on the person's messages
-  group().
-    by(select('liker')).
-    by(fold()).
-  select(values).unfold().
-  // keep only the latest like of every liker (ties: lowest message id).
-  // Note: order().dedup() would not work here, because TinkerPop's FilterRankingStrategy
-  // moves dedup() in front of order().
-  order(local).
-    by(select('like').values('creationDate'), desc).
-    by(select('message').values('ldbcId'), asc).
-  limit(local, 1).
-  project('personId', 'personFirstName', 'personLastName', 'likeCreationDate',
-          'commentOrPostId', 'commentOrPostContent', 'minutesLatency', 'isNew').
-    by(select('liker').values('ldbcId')).
-    by(select('liker').values('firstName')).
-    by(select('liker').values('lastName')).
-    by(select('like').values('creationDate')).
-    by(select('message').values('ldbcId')).
-    by(select('message').coalesce(values('content'), values('imageFile'))).
-    // whole minutes between the message and the like
-    by(project('likeTime', 'messageTime').
-         by(select('like').values('creationDate')).
-         by(select('message').values('creationDate')).
-       math('floor((likeTime - messageTime) / 60000)')).
-    // isNew: the liker is not a friend of the person
-    by(choose(select('liker').where(within('friends')), constant(false), constant(true))).
-  order().
-    by(select('likeCreationDate'), desc).
-    by(select('personId'), asc).
-  limit(20)
+def start = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+if (start == null) { return [] }
+
+def latest = [:]
+g.V(start).
+  in('HAS_CREATOR').
+  inE('LIKES').
+  project('date', 'liker', 'message').
+    by('creationDate').
+    by(outV().id()).
+    by(inV().id()).
+  forEachRemaining {
+    def current = latest[it['liker']]
+    if (current == null || it['date'] > current.date) {
+        latest[it['liker']] = [liker: it['liker'], date: it['date'], messages: [it['message']]]
+    } else if (it['date'] == current.date) {
+        current.messages << it['message']
+    }
+  }
+if (latest.isEmpty()) { return [] }
+
+def newest = latest.values().toList().sort { a, b -> b.date <=> a.date }
+def cutoff = newest[Math.min(20, newest.size()) - 1].date
+def friends = g.V(start).both('KNOWS').id().toSet()
+
+def rows = newest.takeWhile { it.date >= cutoff }.collect { row ->
+    def liker = g.V(row.liker).
+      project('id', 'firstName', 'lastName').
+        by('ldbcId').
+        by('firstName').
+        by('lastName').
+      next()
+    def message = g.V(row.messages).
+      order().by('ldbcId', asc).
+      limit(1).
+      project('id', 'content', 'creationDate').
+        by('ldbcId').
+        by(coalesce(values('content'), values('imageFile'))).
+        by('creationDate').
+      next()
+    [personId: liker['id'],
+     personFirstName: liker['firstName'],
+     personLastName: liker['lastName'],
+     likeCreationDate: row.date,
+     commentOrPostId: message['id'],
+     commentOrPostContent: message['content'],
+     minutesLatency: Math.floorDiv(row.date - message['creationDate'], 60000L),
+     isNew: !friends.contains(row.liker)]
+}
+return rows.sort { a, b -> (b.likeCreationDate <=> a.likeCreationDate) ?: (a.personId <=> b.personId) }.take(20)

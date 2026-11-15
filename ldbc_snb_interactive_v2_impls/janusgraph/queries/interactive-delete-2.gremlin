@@ -1,5 +1,8 @@
 // DEL 2: Remove post like
-g.V().has('Person', 'ldbcId', personId).
-  outE('LIKES').
-  where(inV().has('Post', 'ldbcId', postId)).
+def person = g.V().has('Person', 'ldbcId', personId).tryNext().orElse(null)
+def post = g.V().has('Post', 'ldbcId', postId).tryNext().orElse(null)
+if (person == null || post == null) { return [] }
+g.V(post).
+  inE('LIKES').
+  where(outV().hasId(person.id())).
   drop()

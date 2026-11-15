@@ -7,42 +7,91 @@ def tags = g.V().has('TagClass', 'name', tagClassName).
              in('HAS_TYPE').
              id().
              toSet()
-tags.addAll(g.V().has('Tag', 'name', tagClassName).id().toList())
+if (tags.isEmpty()) { return [] }
+
+def cap = 1000000
+def ids = new HashSet()
+def stream = g.V(tags.toList()).inE('HAS_TAG').outV().id()
+while (ids.size() <= cap && stream.hasNext()) {
+    ids.add(stream.next())
+}
+stream.close()
+def tagged = ids.size() <= cap ? ids : null
+if (tagged != null && tagged.isEmpty()) { return [] }
+
+def friends = g.V().has('Person', 'ldbcId', personId).both('KNOWS').dedup().id().toList()
+if (friends.isEmpty()) { return [] }
+
+def commentsByFriend = [:]
+long commentCount = 0
+friends.each { friend ->
+    def comments = g.V(friend).inE('HAS_CREATOR').has('isPost', false).outV().id().toList()
+    if (comments) {
+        commentsByFriend[friend] = comments
+        commentCount += comments.size()
+    }
+}
+if (commentsByFriend.isEmpty()) { return [] }
 
 def matchesByParent = [:]
 def replyCount = [:]
 def tagsByFriend = [:]
 
-g.V().has('Person', 'ldbcId', personId).both('KNOWS').dedup().id().toList().each { friend ->
-    g.V(friend).inE('HAS_CREATOR').has('isPost', false).outV().out('REPLY_OF').id().
-      forEachRemaining { parent ->
-        def matches = matchesByParent[parent]
-        if (matches == null) {
-            matches = g.V(parent).out('HAS_TAG').id().toList().findAll { tags.contains(it) }
-            if (matches && !g.V(parent).hasLabel('Post').hasNext()) {
-                matches = []
-            }
-            matchesByParent[parent] = matches
-        }
-        if (matches) {
-            replyCount[friend] = (replyCount[friend] ?: 0L) + 1
-            tagsByFriend.computeIfAbsent(friend) { new HashSet() }.addAll(matches)
-        }
-      }
+def resolve = { parents ->
+    def unknown = parents.findAll { !matchesByParent.containsKey(it) }
+    if (!unknown) { return }
+    unknown.each { matchesByParent[it] = [] }
+    g.V(unknown.toList()).as('parent').
+      out('HAS_TAG').id().filter { tags.contains(it.get()) }.as('tag').
+      select('parent', 'tag').by(id()).by().
+      forEachRemaining { matchesByParent[it['parent']] << it['tag'] }
+    def matched = unknown.findAll { matchesByParent[it] }
+    if (matched) {
+        def posts = g.V(matched.toList()).hasLabel('Post').id().toSet()
+        matched.each { if (!posts.contains(it)) { matchesByParent[it] = [] } }
+    }
+}
+def record = { friend, parent ->
+    def matches = matchesByParent[parent]
+    if (matches) {
+        replyCount[friend] = (replyCount[friend] ?: 0L) + 1
+        tagsByFriend.computeIfAbsent(friend) { new HashSet() }.addAll(matches)
+    }
 }
 
-if (replyCount.isEmpty()) {
-    []
+if (tagged != null && tagged.size() < commentCount) {
+    def friendOfComment = [:]
+    commentsByFriend.each { friend, comments -> comments.each { friendOfComment[it] = friend } }
+    def hits = []
+    g.V(tagged.toList()).
+      inE('REPLY_OF').
+      project('parent', 'comment').by(inV().id()).by(outV().id()).
+      forEachRemaining { if (friendOfComment.containsKey(it['comment'])) { hits << it } }
+    resolve(hits.collect { it['parent'] } as Set)
+    hits.each { record(friendOfComment[it['comment']], it['parent']) }
 } else {
-    g.V(replyCount.keySet().toList()).
-      project('personId', 'personFirstName', 'personLastName', 'tagNames', 'replyCount').
-        by('ldbcId').
-        by('firstName').
-        by('lastName').
-        by(map { tagsByFriend[it.get().id()].collect { tag -> g.V(tag).values('name').next() } }).
-        by(map { replyCount[it.get().id()] }).
-      order().
-        by(select('replyCount'), desc).
-        by(select('personId'), asc).
-      limit(20)
+    commentsByFriend.each { friend, comments ->
+        def parents = g.V(comments).out('REPLY_OF').id().toList()
+        resolve(parents.findAll { tagged == null || tagged.contains(it) } as Set)
+        parents.each { record(friend, it) }
+    }
 }
+
+if (replyCount.isEmpty()) { return [] }
+
+def tagNames = [:]
+g.V(tagsByFriend.values().flatten().unique()).
+  project('tag', 'name').by(id()).by('name').
+  forEachRemaining { tagNames[it['tag']] = it['name'] }
+
+g.V(replyCount.keySet().toList()).
+  project('personId', 'personFirstName', 'personLastName', 'tagNames', 'replyCount').
+    by('ldbcId').
+    by('firstName').
+    by('lastName').
+    by(map { tagsByFriend[it.get().id()].collect { tag -> tagNames[tag] } }).
+    by(map { replyCount[it.get().id()] }).
+  order().
+    by(select('replyCount'), desc).
+    by(select('personId'), asc).
+  limit(20)

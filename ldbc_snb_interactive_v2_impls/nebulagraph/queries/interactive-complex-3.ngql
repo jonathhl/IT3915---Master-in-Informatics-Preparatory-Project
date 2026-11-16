@@ -1,57 +1,59 @@
 // Q3. Friends and friends of friends that have been to given countries
 /*
-:params {
-  personId: 6597069766734,
-  countryXName: "Angola",
-  countryYName: "Colombia",
-  startDate: 1275393600000,
-  endDate: 1277812800000
-}
+:params { personId: 6597069766734, countryXName: "Angola", countryYName: "Colombia", startDate: 1275393600000, endDate: 1277812800000 }
 */
-// Countries are found by name through the index on Place(name). The name is a WHERE condition: written as
-// (:Country:Place {name: ...}), NebulaGraph 3.8 does not use the index and scans all vertices (about 2 s per query).
-// The tags() check is needed because a name is not unique over the place types: Australia is a country and a continent.
-// Vertices are compared by their VID (id(...)), and the cities are reached from the two countries, because
-// NebulaGraph needs a known start vertex for every MATCH.
-MATCH (countryX:Place),
-      (countryY:Place),
-      (person:Person)
-WHERE countryX.Place.name == $countryXName
-  AND "Country" IN tags(countryX)
-  AND countryY.Place.name == $countryYName
-  AND "Country" IN tags(countryY)
-  AND id(person) == $personVid
-WITH person, countryX, countryY
-LIMIT 1
-MATCH (countryX)<-[:IS_PART_OF]-(cityX:City)
-WITH person, countryX, countryY, collect(id(cityX)) AS citiesX
-MATCH (countryY)<-[:IS_PART_OF]-(cityY:City)
-WITH person, countryX, countryY, citiesX + collect(id(cityY)) AS cities
-MATCH (person)-[:KNOWS*1..2]-(friend:Person)-[:IS_LOCATED_IN]->(city:City)
-WHERE id(person) <> id(friend) AND NOT id(city) IN cities
-WITH DISTINCT friend, countryX, countryY
-// NebulaGraph plans each comma-separated pattern as a separate traversal and joins them afterwards; a pattern
-// that does not start from an already bound vertex then expands far too much (this ran out of memory).
-// So the patterns are written as one chained path, or as separate MATCH clauses that continue from bound vertices.
-MATCH (friend)<-[hasCreator:HAS_CREATOR]-(message:Message)
-// Cypher writes $endDate > message.creationDate >= $startDate; NebulaGraph does not support chained comparisons.
-// The HAS_CREATOR edge has the same date as its message, and a filter on an edge property runs in storaged, so only
-// the messages in the date range (about 1 % in the benchmark) are read and expanded to their country.
-WHERE hasCreator.creationDate >= $startDate
-  AND hasCreator.creationDate < $endDate
-WITH friend, countryX, countryY, message
-MATCH (message)-[:IS_LOCATED_IN]->(country:Country)
-WHERE id(country) IN [id(countryX), id(countryY)]
-WITH friend,
-     CASE WHEN id(country) == id(countryX) THEN 1 ELSE 0 END AS messageX,
-     CASE WHEN id(country) == id(countryY) THEN 1 ELSE 0 END AS messageY
-WITH friend, sum(messageX) AS xCount, sum(messageY) AS yCount
-WHERE xCount > 0 AND yCount > 0
-RETURN friend.Person.id AS friendId,
-       friend.Person.firstName AS friendFirstName,
-       friend.Person.lastName AS friendLastName,
-       xCount,
-       yCount,
-       xCount + yCount AS xyCount
-ORDER BY xyCount DESC, friendId ASC
-LIMIT 20
+// LDBC SNB Interactive v2, IC3: for a given Person, find their friends and friends of friends (excluding the start
+// Person) who created Messages in both Country $countryXName and Country $countryYName within a given time period
+// [$startDate, $endDate). Only consider Persons that are foreign to both of those Countries, i.e. Persons that are
+// located in a City of another Country. Return the number of their Messages per Country (xCount and yCount), for the
+// top 20 Persons sorted by xCount + yCount descending and Person id ascending.
+//
+// Native nGQL instead of MATCH, so that only edges are read until the Persons are known:
+//   - HAS_CREATOR.creationDate is the creation date of the Message (loaded from the same column; IU6 and IU7 write
+//     both), so the time period is checked without reading the Message vertices.
+//   - A Person IS_LOCATED_IN a City, which IS_PART_OF a Country; a Message IS_LOCATED_IN a Country.
+//   - The two Countries are found once, through the index on Place(name), and the Messages are matched to them by
+//     VID. A Continent can have the name of a Country (Australia), so the Place must have the Country tag.
+
+// the two Countries: VID and name
+$varCountries =
+    LOOKUP ON Place WHERE Place.name == $countryXName YIELD id(vertex) AS country, properties(vertex).name AS name
+    UNION
+    LOOKUP ON Place WHERE Place.name == $countryYName YIELD id(vertex) AS country, properties(vertex).name AS name;
+
+// the Messages of the Persons, with the Country each Message was created in
+$varMessages =
+    // the friends and friends of friends, without the start Person
+    GO 1 TO 2 STEPS FROM $personVid OVER KNOWS BIDIRECT WHERE KNOWS._dst != $personVid YIELD DISTINCT KNOWS._dst AS friend
+    // the City they are located in
+    | GO FROM $-.friend OVER IS_LOCATED_IN YIELD $-.friend AS friend, IS_LOCATED_IN._dst AS city
+    // only Persons that are foreign to both Countries ($$ is the Country of the City)
+    | GO FROM $-.city OVER IS_PART_OF WHERE $$.Place.name != $countryXName AND $$.Place.name != $countryYName
+      YIELD $-.friend AS friend
+    // their Messages created within the time period (under REVERSELY, _dst is the Message)
+    | GO FROM $-.friend OVER HAS_CREATOR REVERSELY
+      WHERE HAS_CREATOR.creationDate >= $startDate AND HAS_CREATOR.creationDate < $endDate
+      YIELD $-.friend AS friend, HAS_CREATOR._dst AS message
+    // the Country of each Message
+    | GO FROM $-.message OVER IS_LOCATED_IN YIELD $-.friend AS friend, IS_LOCATED_IN._dst AS country;
+
+// of those, the Messages created in one of the two Countries
+YIELD $varMessages.friend AS friend, $varCountries.name AS countryName
+FROM $varMessages INNER JOIN $varCountries ON $varMessages.country == $varCountries.country
+// the number of Messages per Person and Country
+| GROUP BY $-.friend
+  YIELD $-.friend AS friend,
+        sum(CASE WHEN $-.countryName == $countryXName THEN 1 ELSE 0 END) AS xCount,
+        sum(CASE WHEN $-.countryName == $countryYName THEN 1 ELSE 0 END) AS yCount
+// only Persons with Messages in both Countries
+| YIELD $-.friend AS friend, $-.xCount AS xCount, $-.yCount AS yCount WHERE $-.xCount > 0 AND $-.yCount > 0
+// the Persons ($^); every Person has exactly one IS_LOCATED_IN edge
+| GO FROM $-.friend OVER IS_LOCATED_IN
+  YIELD $^.Person.id AS friendId,
+        $^.Person.firstName AS friendFirstName,
+        $^.Person.lastName AS friendLastName,
+        $-.xCount AS xCount,
+        $-.yCount AS yCount,
+        $-.xCount + $-.yCount AS xyCount
+| ORDER BY $-.xyCount DESC, $-.friendId ASC
+| LIMIT 20

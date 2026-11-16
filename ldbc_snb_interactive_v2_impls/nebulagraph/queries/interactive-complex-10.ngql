@@ -2,38 +2,66 @@
 /*
 :params { personId: 4398046511333, month: 5 }
 */
-// The interests of the person are collected once, before the friends of friends are expanded; Cypher's
-// (p)-[:HAS_TAG]->()<-[:HAS_INTEREST]-(person) per post becomes a VID set lookup.
-// As in Cypher, direct friends are excluded with NOT (friend)-[:KNOWS]-(person). It runs after the birthday filter,
-// so only for the few friends of friends left, instead of copying a set of all direct friends into every 2-hop row.
-MATCH (person:Person)
-WHERE id(person) == $personVid
-OPTIONAL MATCH (person)-[:HAS_INTEREST]->(interest)
-WITH person, collect_set(id(interest)) AS interests
-MATCH (person)-[:KNOWS*2..2]-(friend:Person)
-WHERE id(friend) <> $personVid
-WITH DISTINCT person, friend, interests
-// Cypher: datetime({epochMillis: friend.birthday}); datetime() takes seconds here (both are UTC)
-WITH person, friend, interests, datetime(friend.Person.birthday / 1000) AS birthday
-WHERE (birthday.month == $month AND birthday.day >= 21)
-   OR (birthday.month == ($month % 12) + 1 AND birthday.day < 22)
-WITH person, friend, interests
-WHERE NOT (friend)-[:KNOWS]-(person)
-// the city is only looked up for the friends left after the filters
-MATCH (friend)-[:IS_LOCATED_IN]->(city:City)
-OPTIONAL MATCH (friend)<-[:HAS_CREATOR]-(post:Post)
-// the tags are not read: the tag is the VID on the HAS_TAG edge
-OPTIONAL MATCH (post)-[hasTag:HAS_TAG]->()
-WITH friend, city, post,
-     count(CASE WHEN dst(hasTag) IN interests THEN 1 ELSE null END) AS matchingTags
-WITH friend, city,
-     count(post) AS postCount,
-     count(CASE WHEN matchingTags > 0 THEN 1 ELSE null END) AS commonPostCount
-RETURN friend.Person.id AS personId,
-       friend.Person.firstName AS personFirstName,
-       friend.Person.lastName AS personLastName,
-       commonPostCount - (postCount - commonPostCount) AS commonInterestScore,
-       friend.Person.gender AS personGender,
-       city.Place.name AS personCityName
-ORDER BY commonInterestScore DESC, personId ASC
-LIMIT 10
+// LDBC SNB Interactive v2, IC10: given a start Person, find that Person's friends of friends (excluding the start
+// Person and the immediate friends) who were born on or after the 21st of a given month (in any year) and before
+// the 22nd of the following month. Calculate the similarity between each of them and the start Person:
+//   commonInterestScore = (number of Posts created by the friend of a friend that have a Tag the start Person is
+//                          interested in) - (number of Posts created by them that have no such Tag)
+// Return the top 10 Persons, sorted by commonInterestScore descending and Person id ascending.
+//
+// Native nGQL instead of MATCH, so that only edges are read except for the birthdays:
+//   - Comments have HAS_CREATOR and HAS_TAG edges too. Only a Post is in a Forum (CONTAINER_OF), so the step over
+//     CONTAINER_OF keeps the Posts without reading the Message vertices.
+//   - The VID of a Person is its id plus a constant (the type code in the top bits), so sorting by VID is sorting
+//     by Person id.
+
+// the friends of friends with a birthday in the period
+$varFriends =
+    // the Persons at 2 hops without the start Person, minus the friends
+    (GO 2 STEPS FROM $personVid OVER KNOWS BIDIRECT WHERE KNOWS._dst != $personVid YIELD DISTINCT KNOWS._dst AS friend
+     MINUS
+     GO FROM $personVid OVER KNOWS BIDIRECT YIELD DISTINCT KNOWS._dst AS friend)
+    // their birthday ($^ is the Person; every Person has exactly one IS_LOCATED_IN edge). It is stored in
+    // milliseconds since 1970, datetime() takes seconds.
+    | GO FROM $-.friend OVER IS_LOCATED_IN YIELD $-.friend AS friend, datetime($^.Person.birthday / 1000) AS birthday
+    | YIELD $-.friend AS friend
+      WHERE ($-.birthday.month == $month AND $-.birthday.day >= 21)
+         OR ($-.birthday.month == ($month % 12) + 1 AND $-.birthday.day < 22);
+
+// the Posts they created
+$varPosts =
+    GO FROM $varFriends.friend OVER HAS_CREATOR REVERSELY YIELD $varFriends.friend AS friend, HAS_CREATOR._dst AS message
+    | GO FROM $-.message OVER CONTAINER_OF REVERSELY YIELD $-.friend AS friend, $-.message AS post;
+
+// the Tags of those Posts
+$varPostTags = GO FROM $varPosts.post OVER HAS_TAG YIELD $varPosts.friend AS friend, $varPosts.post AS post, HAS_TAG._dst AS postTag;
+
+// the Tags the start Person is interested in
+$varInterests = GO FROM $personVid OVER HAS_INTEREST YIELD HAS_INTEREST._dst AS interest;
+
+// the Posts that have a Tag the start Person is interested in (once per Post)
+$varCommonPosts =
+    YIELD $varPostTags.friend AS friend, $varPostTags.post AS post
+    FROM $varPostTags INNER JOIN $varInterests ON $varPostTags.postTag == $varInterests.interest
+    | YIELD DISTINCT $-.friend AS friend, $-.post AS post;
+
+// per Person: the number of Posts and the number of Posts with a common Tag. A Person without Posts has score 0.
+(YIELD $varFriends.friend AS friend, 0 AS posts, 0 AS commonPosts
+ UNION ALL
+ YIELD $varPosts.friend AS friend, 1 AS posts, 0 AS commonPosts
+ UNION ALL
+ YIELD $varCommonPosts.friend AS friend, 0 AS posts, 1 AS commonPosts)
+| GROUP BY $-.friend
+  // Posts with a common Tag minus Posts without one
+  YIELD $-.friend AS friend, sum($-.commonPosts) - (sum($-.posts) - sum($-.commonPosts)) AS commonInterestScore
+| ORDER BY $-.commonInterestScore DESC, $-.friend ASC
+| LIMIT 10
+// the 10 Persons ($^) and the City they are located in ($$)
+| GO FROM $-.friend OVER IS_LOCATED_IN
+  YIELD $^.Person.id AS personId,
+        $^.Person.firstName AS personFirstName,
+        $^.Person.lastName AS personLastName,
+        $-.commonInterestScore AS commonInterestScore,
+        $^.Person.gender AS personGender,
+        $$.Place.name AS personCityName
+| ORDER BY $-.commonInterestScore DESC, $-.personId ASC

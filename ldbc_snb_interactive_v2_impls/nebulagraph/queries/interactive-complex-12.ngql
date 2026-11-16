@@ -2,25 +2,58 @@
 /*
 :params { personId: 10995116278009, tagClassName: "Monarch" }
 */
-// Cypher first collects all tags under the tag class, starting from every Tag. TagClass.name has no index (and a
-// MATCH needs a known start vertex), so here the tags of the replied posts are found first, from the person, and
-// each tag's class hierarchy is then checked for the class name.
-// (postTag)-[:HAS_TYPE]->()-[:IS_SUBCLASS_OF*0..]->(baseTagClass) is the same set of paths as Cypher's
-// (tag)-[:HAS_TYPE|IS_SUBCLASS_OF*0..]->(baseTagClass:TagClass): a Tag only has HAS_TYPE edges, a TagClass only
-// IS_SUBCLASS_OF edges, and with 0 hops baseTagClass would be the Tag itself, which is no TagClass.
-MATCH (person:Person)-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(comment:`Comment`)-[:REPLY_OF]->(:Post)-[:HAS_TAG]->(postTag:`Tag`)
-WHERE id(person) == $personVid
-MATCH (postTag)-[:HAS_TYPE]->(:TagClass)-[:IS_SUBCLASS_OF*0..]->(baseTagClass:TagClass)
-WHERE postTag.`Tag`.name == $tagClassName OR baseTagClass.TagClass.name == $tagClassName
-// a tag can reach the class over only one path (the hierarchy is a tree), DISTINCT also covers duplicates
-RETURN
-    friend.Person.id AS personId,
-    friend.Person.firstName AS personFirstName,
-    friend.Person.lastName AS personLastName,
-    collect(DISTINCT postTag.`Tag`.name) AS tagNames,
-    count(DISTINCT comment) AS replyCount
-// personId is already an integer (Cypher sorts by toInteger(personId))
-ORDER BY
-    replyCount DESC,
-    personId ASC
-LIMIT 20
+// LDBC SNB Interactive v2, IC12: given a start Person, find the Comments that this Person's friends made in reply
+// to Posts, considering only those Comments that are direct (single-hop) replies to Posts, not the transitive
+// (multi-hop) ones. Only consider Posts with a Tag in a given TagClass ($tagClassName) or in a descendant of that
+// TagClass. Count the number of these reply Comments, and collect the Tags that were attached to the Posts they
+// replied to, but only the Tags in the given TagClass or in a descendant of it. Return the top 20 Persons with at
+// least one reply, sorted by the number of replies descending and Person id ascending.
+//
+// Native nGQL instead of MATCH, so that only edges are read until the Persons are known:
+//   - The TagClass is found through the index on TagClass(name), and its Tags are worked out once. The Tags of
+//     the Posts are then matched to them by VID.
+//   - Only a Comment has a REPLY_OF edge, and only a Post is in a Forum (CONTAINER_OF), so the steps over REPLY_OF
+//     and CONTAINER_OF keep the Comments that reply to a Post without reading the Message vertices.
+//   - The VID of a Person is its id plus a constant (the type code in the top bits), so sorting by VID is sorting
+//     by Person id.
+
+// the given TagClass
+$varTagClass = LOOKUP ON TagClass WHERE TagClass.name == $tagClassName YIELD id(vertex) AS tagClass;
+
+// its descendants (IS_SUBCLASS_OF points from a TagClass to its parent; the hierarchy has fewer than 20 levels)
+$varDescendants = GO 1 TO 20 STEPS FROM $varTagClass.tagClass OVER IS_SUBCLASS_OF REVERSELY YIELD DISTINCT IS_SUBCLASS_OF._dst AS tagClass;
+
+// the Tags of those TagClasses, with their names ($$ is the Tag; HAS_TYPE points from a Tag to its TagClass)
+$varTags =
+    (YIELD $varTagClass.tagClass AS tagClass UNION YIELD $varDescendants.tagClass AS tagClass)
+    | GO FROM $-.tagClass OVER HAS_TYPE REVERSELY YIELD HAS_TYPE._dst AS postTag, $$.`Tag`.name AS tagName;
+
+// the Comments of the friends that reply directly to a Post, with the Tags of that Post
+$varReplies =
+    // the friends
+    GO FROM $personVid OVER KNOWS BIDIRECT YIELD DISTINCT KNOWS._dst AS friend
+    // their Messages (under REVERSELY, _dst is the Message)
+    | GO FROM $-.friend OVER HAS_CREATOR REVERSELY YIELD $-.friend AS friend, HAS_CREATOR._dst AS message
+    // of those, the Comments, with the Message they reply to
+    | GO FROM $-.message OVER REPLY_OF YIELD $-.friend AS friend, $-.message AS reply, REPLY_OF._dst AS parent
+    // of those, the Comments that reply to a Post
+    | GO FROM $-.parent OVER CONTAINER_OF REVERSELY YIELD $-.friend AS friend, $-.reply AS reply, $-.parent AS post
+    // the Tags of the Post
+    | GO FROM $-.post OVER HAS_TAG YIELD $-.friend AS friend, $-.reply AS reply, HAS_TAG._dst AS postTag;
+
+// only the Tags in the TagClass or its descendants
+YIELD $varReplies.friend AS friend, $varReplies.reply AS reply, $varTags.tagName AS tagName
+FROM $varReplies INNER JOIN $varTags ON $varReplies.postTag == $varTags.postTag
+// per friend: the Tags, and the number of Comments (a Post can have several of the Tags)
+| GROUP BY $-.friend
+  YIELD $-.friend AS friend, collect(DISTINCT $-.tagName) AS tagNames, count(DISTINCT $-.reply) AS replyCount
+| ORDER BY $-.replyCount DESC, $-.friend ASC
+| LIMIT 20
+// the 20 Persons ($^); every Person has exactly one IS_LOCATED_IN edge
+| GO FROM $-.friend OVER IS_LOCATED_IN
+  YIELD $^.Person.id AS personId,
+        $^.Person.firstName AS personFirstName,
+        $^.Person.lastName AS personLastName,
+        $-.tagNames AS tagNames,
+        $-.replyCount AS replyCount
+| ORDER BY $-.replyCount DESC, $-.personId ASC

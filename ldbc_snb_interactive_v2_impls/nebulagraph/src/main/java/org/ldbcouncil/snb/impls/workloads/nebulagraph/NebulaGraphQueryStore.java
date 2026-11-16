@@ -89,6 +89,23 @@ public class NebulaGraphQueryStore extends QueryStore
     // Writes: values pasted into the query text
 
     private static final Pattern PLACEHOLDER = Pattern.compile( "\\$([A-Za-z_][A-Za-z0-9_]*)" );
+    // nGQL variables in the query files are called $var..., so that substitute() can tell them from values
+    private static final String VARIABLE_PREFIX = "var";
+    private static final Pattern FIRST_WORD = Pattern.compile( "^\\s*([A-Za-z]+)" );
+
+    /**
+     * Whether a read query is written in native nGQL (GO, LOOKUP, FETCH, $var = ...) instead of openCypher (MATCH).
+     * Native nGQL does not accept server-side parameters as VIDs, so the values of such a query are pasted into
+     * its text with substitute(), like the writes.
+     */
+    public static boolean isNative( String query )
+    {
+        final String withoutComments = query
+                .replaceAll( "(?s)/\\*.*?\\*/", " " )
+                .replaceAll( "//[^\\n]*", " " );
+        final Matcher matcher = FIRST_WORD.matcher( withoutComments );
+        return !matcher.find() || !matcher.group( 1 ).equalsIgnoreCase( "MATCH" );
+    }
 
     /**
      * The rows of an INSERT EDGE ... VALUES list for a list parameter (e.g. one HAS_TAG edge per tag id), used as
@@ -125,10 +142,12 @@ public class NebulaGraphQueryStore extends QueryStore
      * not only the VIDs.
      *
      * Every $name in the query is replaced by literal(values.get(name)); unlike QueryStore.prepare, a name is only
-     * replaced as a whole word, so $email does not change $emails. Comments are removed first, and the query is
-     * split into its statements at ';' (so the query files must not contain ';' or '//' inside string literals).
+     * replaced as a whole word, so $email does not change $emails. Comments are removed first (so the query files
+     * must not contain '//' inside string literals), and the query is split into its statements at every ';' that is
+     * not inside a string literal.
      * A statement that uses an empty Rows value is left out. The statements are joined again with ';' and are
-     * sent as one request; NebulaGraph runs them one after the other.
+     * sent as one request; NebulaGraph runs them one after the other. Names that start with "var" and have no
+     * value are nGQL variables of the query ($varFriends = GO ...) and are left as they are.
      *
      * @throws IllegalArgumentException if the query uses a name that is not in values
      */
@@ -138,7 +157,7 @@ public class NebulaGraphQueryStore extends QueryStore
                 .replaceAll( "(?s)/\\*.*?\\*/", " " )
                 .replaceAll( "//[^\\n]*", " " );
         final List<String> statements = new ArrayList<>();
-        for ( String statement : withoutComments.split( ";" ) )
+        for ( String statement : splitStatements( withoutComments ) )
         {
             if ( statement.trim().isEmpty() )
             {
@@ -150,6 +169,11 @@ public class NebulaGraphQueryStore extends QueryStore
             while ( matcher.find() )
             {
                 final String name = matcher.group( 1 );
+                // an nGQL variable of the query ($varFriends = GO ...), not a value
+                if ( name.startsWith( VARIABLE_PREFIX ) && !values.containsKey( name ) )
+                {
+                    continue;
+                }
                 if ( !values.containsKey( name ) )
                 {
                     throw new IllegalArgumentException( "No value for $" + name + " in query: " + query );
@@ -169,6 +193,44 @@ public class NebulaGraphQueryStore extends QueryStore
             }
         }
         return String.join( ";\n", statements );
+    }
+
+    /** Splits a query at every ';' that is not inside a '...' or "..." string literal. */
+    private static List<String> splitStatements( String query )
+    {
+        final List<String> statements = new ArrayList<>();
+        final StringBuilder statement = new StringBuilder();
+        char quote = 0; // the quote character of the string literal the position is in, or 0
+        for ( int i = 0; i < query.length(); i++ )
+        {
+            final char c = query.charAt( i );
+            if ( quote != 0 )
+            {
+                if ( c == '\\' && i + 1 < query.length() )
+                {
+                    // an escaped character, e.g. \" : keep both characters
+                    statement.append( c ).append( query.charAt( ++i ) );
+                    continue;
+                }
+                if ( c == quote )
+                {
+                    quote = 0;
+                }
+            }
+            else if ( c == '"' || c == '\'' )
+            {
+                quote = c;
+            }
+            else if ( c == ';' )
+            {
+                statements.add( statement.toString() );
+                statement.setLength( 0 );
+                continue;
+            }
+            statement.append( c );
+        }
+        statements.add( statement.toString() );
+        return statements;
     }
 
     /** A value as an nGQL literal: NULL, a number, a boolean, a "..." string, a [...] list, or the text of Rows. */

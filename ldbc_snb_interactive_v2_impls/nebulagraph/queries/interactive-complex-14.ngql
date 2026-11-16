@@ -1,21 +1,32 @@
-// Q14. Trusted connection paths -- one step of the search
+// Q14. Trusted connection paths -- the edges of one Person in the interaction subgraph
 /*
-:params { personId: 14 }
+:params { personVid: 72057594037927950 }
 */
-// The Cypher version runs Dijkstra from the Neo4j Graph Data Science library; NebulaGraph has no weighted
-// shortest path. As in the JanusGraph version (janusgraph/queries/interactive-complex-14.gremlin), the
-// bidirectional Dijkstra runs in the client: NebulaGraphTrustedConnectionPaths (Java) runs this query once for
-// every person the search settles ($personVid) and computes the weights from its result.
+// LDBC SNB Interactive v2, IC14: given two Persons, find any cheapest path in the interaction subgraph. That graph
+// has the KNOWS edges whose two Persons have exchanged at least one Message (one of them created a Comment that
+// is a direct reply to a Message of the other), and the weight of such an edge is
+//   max(round(40 - sqrt(numInteractions)), 1)
+// NebulaGraph has no weighted shortest path, so the search itself (a bidirectional Dijkstra) runs in the client,
+// in NebulaGraphTrustedConnectionPaths (Java). For every Person it expands, it runs the two statements below, and
+// nothing is stored between two executions of IC14. A Person that appears in the results of both statements is a
+// neighbour in the interaction subgraph. The client combines the two results and computes the weights.
 //
-// Result: the KNOWS friends of the person that have interactions with the person, and the number of interactions
-// (messages of one of the two that reply to a message of the other, in either direction, like count(r) in the GDS
-// projection of the Cypher query). Friends without interactions are not returned: like the GDS projection, the
-// search treats their KNOWS edge as missing.
-MATCH (person:Person)-[:KNOWS]-(friend:Person)
-WHERE id(person) == $personVid
-WITH person, collect(id(friend)) AS friends
-// The messages have no label: HAS_CREATOR and REPLY_OF only connect messages, and NebulaGraph does not read a vertex
-// in the middle of a path that has no variable or label.
-MATCH (person)<-[:HAS_CREATOR]-()-[:REPLY_OF]-()-[:HAS_CREATOR]->(other:Person)
-WHERE id(other) IN friends
-RETURN id(other) AS friendVid, count(*) AS interactions
+// Native nGQL (GO) instead of MATCH, because GO only reads the edges and passes on one VID per row, while MATCH
+// builds a path per row and reads the Person vertex at its end. Under REVERSELY and BIDIRECT, <edge>._dst is the
+// vertex at the other end of the edge, seen from the vertex the step starts at.
+// $personVid is pasted into the text (NebulaGraphQueryStore.substitute), because GO does not accept a parameter
+// as VID.
+
+// Statement 1: the Persons that the Person knows (KNOWS is stored in one direction and is read in both).
+// If there are none, the Person has no edges in the interaction subgraph and statement 2 is not run.
+GO FROM $personVid OVER KNOWS BIDIRECT YIELD KNOWS._dst AS friend;
+
+// Statement 2: numInteractions of the Person with every Person it has exchanged Messages with.
+// the Messages (Posts and Comments) created by the Person
+GO FROM $personVid OVER HAS_CREATOR REVERSELY YIELD HAS_CREATOR._dst AS message
+// one REPLY_OF hop in both directions, which gives the Message that the Person's Comment replies to, and the
+// Comments that reply directly to the Person's Message. Every REPLY_OF edge found here is one interaction.
+| GO FROM $-.message OVER REPLY_OF BIDIRECT YIELD REPLY_OF._dst AS otherMessage
+// the Person on the other side of the interaction
+| GO FROM $-.otherMessage OVER HAS_CREATOR YIELD HAS_CREATOR._dst AS other
+| GROUP BY $-.other YIELD $-.other AS other, count(*) AS interactions

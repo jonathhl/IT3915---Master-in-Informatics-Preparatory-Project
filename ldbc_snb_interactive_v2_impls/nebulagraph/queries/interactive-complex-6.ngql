@@ -1,36 +1,38 @@
 // Q6. Tag co-occurrence
 /*
-:params {
-  personId: 4398046511333,
-  tagName: "Carl_Gustaf_Emil_Mannerheim"
-}
+:params { personId: 4398046511333, tagName: "Carl_Gustaf_Emil_Mannerheim" }
 */
-// Same result as the Cypher query, but the posts are reached from the given tag instead of from the friends:
-// the friends of a person can have millions of posts (person 6429 on SF3: 5455 friends), and expanding all of them
-// with all their tags ran out of graphd memory (GraphMemoryExceeded). A tag has far fewer posts (the benchmark's
-// tags have a few hundred at most), so the posts with the tag are found first and kept if a friend created them.
-// Only the friends' VIDs are collected, not the whole vertices, to keep the list small.
-MATCH (person:Person)-[:KNOWS*1..2]-(friend:Person)
-WHERE id(person) == $personVid
-  AND id(person) <> id(friend)
-WITH collect(DISTINCT id(friend)) AS friendVids
-// The tag name is a WHERE condition and not a property map ({name: $tagName}): with a parameter in the property
-// map, NebulaGraph 3.8 does not use the index on Tag(name) to find the start vertex. It then scans all tags and
-// traverses HAS_TAG from every one of them before filtering by name (about 10 s instead of 15 ms).
-MATCH (creator:Person)<-[:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(knownTag:`Tag`)
-WHERE knownTag.`Tag`.name == $tagName
-  AND id(creator) IN friendVids
-// No label on otherTag: with (otherTag:`Tag`) NebulaGraph starts this pattern from all tags (index scan) instead of
-// from the bound post. HAS_TAG always points to a Tag.
-MATCH (post)-[:HAS_TAG]->(otherTag)
-WHERE id(otherTag) <> id(knownTag)
-WITH
-    otherTag.`Tag`.name AS tagName,
-    count(post) AS postCount
-RETURN
-    tagName,
-    postCount
-ORDER BY
-    postCount DESC,
-    tagName ASC
-LIMIT 10
+// LDBC SNB Interactive v2, IC6: given a start Person and some Tag ($tagName), find the other Tags that occur
+// together with this Tag on Posts that were created by the start Person's friends and friends of friends
+// (excluding the start Person). Return the top 10 Tags and the number of Posts created by these Persons that have
+// both this Tag and the given Tag, sorted by that count descending and Tag name ascending.
+//
+// Native nGQL instead of MATCH, so that only edges are read until the Tags are known:
+//   - The search starts at the given Tag, which is found through the index on Tag(name), because far fewer Posts
+//     have that Tag than the Persons have Posts.
+//   - Comments and Forums have HAS_TAG edges too. Only a Post is in a Forum (CONTAINER_OF), so the step over
+//     CONTAINER_OF keeps the Posts without reading the vertices.
+
+// the friends and friends of friends, without the start Person
+$varPersons =
+    GO 1 TO 2 STEPS FROM $personVid OVER KNOWS BIDIRECT WHERE KNOWS._dst != $personVid YIELD DISTINCT KNOWS._dst AS person;
+
+// the Posts with the given Tag, and their creators
+$varPosts =
+    LOOKUP ON `Tag` WHERE `Tag`.name == $tagName YIELD id(vertex) AS knownTag
+    // everything that has the Tag (under REVERSELY, _dst is the vertex that has the Tag)
+    | GO FROM $-.knownTag OVER HAS_TAG REVERSELY YIELD $-.knownTag AS knownTag, HAS_TAG._dst AS message
+    // of those, the Posts
+    | GO FROM $-.message OVER CONTAINER_OF REVERSELY YIELD $-.knownTag AS knownTag, $-.message AS post
+    | GO FROM $-.post OVER HAS_CREATOR YIELD $-.knownTag AS knownTag, $-.post AS post, HAS_CREATOR._dst AS creator;
+
+// of those, the Posts created by the friends and friends of friends
+YIELD $varPosts.post AS post, $varPosts.knownTag AS knownTag
+FROM $varPosts INNER JOIN $varPersons ON $varPosts.creator == $varPersons.person
+// the other Tags of those Posts
+| GO FROM $-.post OVER HAS_TAG WHERE HAS_TAG._dst != $-.knownTag YIELD HAS_TAG._dst AS otherTag
+| GROUP BY $-.otherTag YIELD $-.otherTag AS otherTag, count(*) AS postCount
+// the names of the Tags ($^); every Tag has exactly one HAS_TYPE edge
+| GO FROM $-.otherTag OVER HAS_TYPE YIELD $^.`Tag`.name AS tagName, $-.postCount AS postCount
+| ORDER BY $-.postCount DESC, $-.tagName ASC
+| LIMIT 10

@@ -1,26 +1,35 @@
 // Q4. New topics
 /*
-:params {
-  personId: 4398046511333,
-  startDate: 1275350400000,
-  endDate: 1277856000000
-}
+:params { personId: 4398046511333, startDate: 1275350400000, endDate: 1277856000000 }
 */
-// The posts are matched from the bound friends in a separate MATCH, so the date filter is on the first step of that
-// pattern (as in IC2 and IC3). The HAS_CREATOR edge has the same date as its post, and a filter on an edge property
-// runs in storaged. Posts from $endDate on count neither as valid nor as invalid, so they are never read.
-// A friend is matched once and a post has one creator and a tag once, so every (post, tag) row is already unique
-// and no DISTINCT is needed.
-MATCH (person:Person)-[:KNOWS]-(friend:Person)
-WHERE id(person) == $personVid
-WITH friend
-MATCH (friend)<-[hasCreator:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(postTag:`Tag`)
-WHERE hasCreator.creationDate < $endDate
-WITH postTag,
-     CASE WHEN hasCreator.creationDate >= $startDate THEN 1 ELSE 0 END AS valid,
-     CASE WHEN hasCreator.creationDate < $startDate THEN 1 ELSE 0 END AS inValid
-WITH postTag, sum(valid) AS postCount, sum(inValid) AS inValidPostCount
-WHERE postCount > 0 AND inValidPostCount == 0
-RETURN postTag.`Tag`.name AS tagName, postCount
-ORDER BY postCount DESC, tagName ASC
-LIMIT 10
+// LDBC SNB Interactive v2, IC4: given a start Person, find Tags that are attached to Posts that were created by
+// that Person's friends. Only include Tags that were attached to friends' Posts created within a given time
+// interval [$startDate, $endDate), and that were never attached to friends' Posts created before this interval.
+// Return the top 10 Tags with the number of Posts in the interval, sorted by that count descending and Tag name
+// ascending.
+//
+// Native nGQL instead of MATCH, so that only edges are read until the Tags are known:
+//   - HAS_CREATOR.creationDate is the creation date of the Message (loaded from the same column; IU6 and IU7 write
+//     both).
+//   - Comments have HAS_CREATOR and HAS_TAG edges too. Only a Post is in a Forum (CONTAINER_OF), so the step over
+//     CONTAINER_OF keeps the Posts without reading the Message vertices.
+
+// the friends
+GO FROM $personVid OVER KNOWS BIDIRECT YIELD DISTINCT KNOWS._dst AS friend
+// their Messages created before the end of the interval (under REVERSELY, _dst is the Message)
+| GO FROM $-.friend OVER HAS_CREATOR REVERSELY WHERE HAS_CREATOR.creationDate < $endDate
+  YIELD HAS_CREATOR._dst AS message, HAS_CREATOR.creationDate AS creationDate
+// of those, the Posts
+| GO FROM $-.message OVER CONTAINER_OF REVERSELY YIELD $-.message AS post, $-.creationDate AS creationDate
+// their Tags
+| GO FROM $-.post OVER HAS_TAG YIELD HAS_TAG._dst AS postTag, $-.creationDate AS creationDate
+// per Tag: the Posts in the interval, and the Posts before it
+| GROUP BY $-.postTag
+  YIELD $-.postTag AS postTag,
+        sum(CASE WHEN $-.creationDate >= $startDate THEN 1 ELSE 0 END) AS postCount,
+        sum(CASE WHEN $-.creationDate < $startDate THEN 1 ELSE 0 END) AS inValidPostCount
+| YIELD $-.postTag AS postTag, $-.postCount AS postCount WHERE $-.postCount > 0 AND $-.inValidPostCount == 0
+// the names of the Tags ($^); every Tag has exactly one HAS_TYPE edge
+| GO FROM $-.postTag OVER HAS_TYPE YIELD $^.`Tag`.name AS tagName, $-.postCount AS postCount
+| ORDER BY $-.postCount DESC, $-.tagName ASC
+| LIMIT 10

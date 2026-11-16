@@ -17,10 +17,9 @@
 
 // the two Countries: VID and name
 $varCountries =
-    (LOOKUP ON Place WHERE Place.name == $countryXName YIELD id(vertex) AS country, properties(vertex).name AS name, tags(vertex) AS placeTags
-     UNION
-     LOOKUP ON Place WHERE Place.name == $countryYName YIELD id(vertex) AS country, properties(vertex).name AS name, tags(vertex) AS placeTags)
-    | YIELD $-.country AS country, $-.name AS name WHERE "Country" IN $-.placeTags;
+    LOOKUP ON Place WHERE Place.name == $countryXName YIELD id(vertex) AS country, properties(vertex).name AS name
+    UNION
+    LOOKUP ON Place WHERE Place.name == $countryYName YIELD id(vertex) AS country, properties(vertex).name AS name;
 
 // the Messages of the Persons, with the Country each Message was created in
 $varMessages =

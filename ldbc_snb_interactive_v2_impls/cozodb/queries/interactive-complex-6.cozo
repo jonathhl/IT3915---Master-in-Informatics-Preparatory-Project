@@ -1,19 +1,34 @@
 # IC6. Tag co-occurrence
 #
 # :params { personId: 4398046511333, tagName: "Carl_Gustaf_Emil_Mannerheim" }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: for the start Person and the Tag $tagName, find the other Tags that occur together
+# with that Tag on Posts created by the Person's friends and friends of friends (excluding
+# the start Person). For each other Tag, count those Posts. Return the top 10, sorted by
+# postCount descending, then Tag name ascending.
+#
+# The previous version read every Post of every friend and friend of friend and looked up
+# the given Tag on each of them. This version starts from the Messages that have the given Tag
+# (index message_hasTag:tag) and keeps those that are Posts of a candidate Person.
 
 knownTag[t] := *tag{id: t, name: $tagName}
 
+# Friends and friends of friends, without the start Person. knows holds both directions
 hop1[f] := *knows{person1: $personId, person2: f}
 friend[f] := hop1[f]
 friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
 
-post[p] := friend[f], *post_hasCreator{person: f, post: p},
-    knownTag[kt], *message_hasTag{message: p, tag: kt}
+# Only a Post has a post_hasCreator row, so Comments with the Tag drop out here
+post[p] := knownTag[kt], *message_hasTag{tag: kt, message: p},
+    *post_hasCreator{post: p, person: f}, friend[f]
 otherTag[t, p] := post[p], *message_hasTag{message: p, tag: t}, not knownTag[t]
 tagCount[t, count(p)] := otherTag[t, p]
 
 ?[tagName, postCount] := tagCount[t, postCount], *tag{id: t, name: tagName}
 
+# Spec sort order: postCount descending, Tag name ascending, limit 10
 :order -postCount, tagName
 :limit 10

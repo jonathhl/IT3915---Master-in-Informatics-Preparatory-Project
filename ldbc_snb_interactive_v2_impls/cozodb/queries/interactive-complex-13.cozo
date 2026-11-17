@@ -1,11 +1,76 @@
 # IC13. Single shortest path
 #
 # :params { person1Id: 8796093022390, person2Id: 8796093022357 }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: return the length of the unweighted shortest path between the two Persons in the
+# subgraph induced by the knows edges (undirected): -1 if there is no path, 0 if both
+# Persons are the same, otherwise the number of knows edges on the path.
+#
+# The previous version passed the whole knows relation to the ShortestPathBFS algorithm, which
+# reads every knows edge of the database on each call. This version is a bidirectional
+# breadth-first search that only reads the knows edges of the Persons it reaches. Each step
+# expands one complete level of the side whose current level is smaller. The search stops when
+#   - a Person has been reached from both sides. Both sides hold complete levels with exact
+#     distances, and before the last step no Person was shared, so the smallest
+#     distForward(p) + distBackward(p) over the shared Persons is the shortest path length, or
+#   - one side has no Persons left to expand: there is no path.
+# Paths are never enumerated: only one distance per reached Person is stored.
+#
+# Ephemeral relations (prefix _) only live for the duration of this script:
+#   _seen{s, p => d}  distance d of Person p from the start of side s
+#                     (s = 0 searches from person1, s = 1 from person2)
+#   _level{s => k}    the distance of the level of side s that is expanded next
+#   _side{s}          the side expanded in the current iteration (empty when finished)
 
-start[p] <- [[$person1Id]]
-goal[p] <- [[$person2Id]]
-path[s, g, route] <~ ShortestPathBFS(*knows[], start[], goal[])
+{:create _seen {s: Int, p: Int => d: Int}}
+{:create _level {s: Int => k: Int}}
 
-?[shortestPathLength] := path[s, g, route], $person1Id != $person2Id,
-    shortestPathLength = if(is_null(route), -1, length(route) - 1)
-?[shortestPathLength] := shortestPathLength = 0, $person1Id == $person2Id
+{
+    ?[s, p, d] <- [[0, $person1Id, 0], [1, $person2Id, 0]]
+    :put _seen {s, p => d}
+}
+{
+    ?[s, k] <- [[0, 0], [1, 0]]
+    :put _level {s => k}
+}
+
+%loop
+    # Pick the side with the smaller current level, or nothing if the search is finished:
+    # a Person is reached from both sides, or one side has an empty level (then size has no
+    # row for that side)
+    {
+        met[x] := *_seen{s: 0, p}, *_seen{s: 1, p}, x = 0
+        size[s, count(p)] := *_level{s, k}, *_seen{s, p, d: k}
+        ?[s] := size[0, nf], size[1, nb], not met[0], s = if(nf <= nb, 0, 1)
+        :replace _side {s: Int}
+    }
+    %if_not { ?[x] := *_side{s}, x = true }
+    %then %break
+    %end
+
+    # Expand the level: friends of its Persons that this side has not reached yet.
+    # knows holds both directions of every friendship, so one lookup by person1 is enough
+    {
+        ?[s, p, d] := *_side{s}, *_level{s, k}, *_seen{s, p: u, d: k},
+            *knows{person1: u, person2: p}, not *_seen{s, p}, d = k + 1
+        :put _seen {s, p => d}
+    }
+    {
+        ?[s, k] := *_side{s}, *_level{s, k: old}, k = old + 1
+        :put _level {s => k}
+    }
+%end
+
+# The result of the last query is the result of the script
+{
+    total[p, c] := *_seen{s: 0, p, d: a}, *_seen{s: 1, p, d: b}, c = a + b
+    met[x] := total[_, _], x = 0
+    shortest[x, min(c)] := total[_, c], x = 0
+
+    ?[shortestPathLength] := shortest[0, shortestPathLength]
+    # Spec: -1 if there is no path
+    ?[shortestPathLength] := not met[0], shortestPathLength = -1
+}

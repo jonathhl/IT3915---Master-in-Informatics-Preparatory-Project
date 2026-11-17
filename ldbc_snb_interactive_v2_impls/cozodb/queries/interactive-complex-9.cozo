@@ -1,31 +1,71 @@
 # IC9. Recent messages by friends or friends of friends
 #
 # :params { personId: 4398046511268, maxDate: 1289908800000 }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: for the start Person, find the most recent Messages created by their friends or
+# friends of friends (excluding the start Person) before $maxDate (exclusive). Return the
+# top 20, sorted by creationDate descending, then Message id ascending.
+#
+# The friends and friends of friends of one Person can have millions of Messages, so the query
+# never materialises or sorts them. It makes one pass over the (person, creationDate) indices
+# of hasCreator that keeps only one value per Person, and then reads the Messages of the few
+# Persons that can still contribute:
+#
+#   1. _latest: for every candidate Person, the creationDate of their newest Message before
+#      $maxDate (max is aggregated while scanning, nothing else is kept).
+#   2. bound = the 20th newest value in _latest (or the oldest one, if fewer than 20 Persons
+#      have a Message). At least 20 Messages are at least as new as bound, so every Message in
+#      the top 20 has creationDate >= bound, and its creator has a newest Message >= bound.
+#      Only those Persons are read again: 20 Persons, plus any that tie with bound.
+#   3. The content and the creator's name are looked up for the 20 result rows only.
+#
+# Ephemeral relations (prefix _) only live for the duration of this script:
+#   _latest{p => d}     newest creationDate before $maxDate per candidate Person
+#   _recent{m => d, p}  the 20 result Messages with creationDate and creator
 
-hop1[f] := *knows{person1: $personId, person2: f}
-friend[f] := hop1[f]
-friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
+{
+    # Friends and friends of friends, without the start Person. knows holds both directions
+    hop1[f] := *knows{person1: $personId, person2: f}
+    friend[f] := hop1[f]
+    friend[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId
 
-cand[messageCreationDate, messageId, personId] :=
-    friend[personId],
-    *post_hasCreator{person: personId, post: messageId, creationDate: messageCreationDate},
-    messageCreationDate < $maxDate
-cand[messageCreationDate, messageId, personId] :=
-    friend[personId],
-    *comment_hasCreator{person: personId, comment: messageId, creationDate: messageCreationDate},
-    messageCreationDate < $maxDate
-allCand[collect(e)] := cand[d, m, p], e = [-d, m, p]
-recent[messageCreationDate, messageId, personId] := allCand[l], s = sorted(l),
-    i in int_range(0, min(20, length(s))), e = get(s, i),
-    messageCreationDate = -get(e, 0), messageId = get(e, 1), personId = get(e, 2)
+    # $maxDate is a constant, so it bounds the range read from each Person's index entries
+    latestPost[p, max(d)] := friend[p], *post_hasCreator{person: p, creationDate: d}, d < $maxDate
+    latestComment[p, max(d)] := friend[p], *comment_hasCreator{person: p, creationDate: d}, d < $maxDate
 
-body[m, messageContent] := recent[d, m, p], *post{id: m, content, imageFile},
-    messageContent = coalesce(content, imageFile)
-body[m, messageContent] := recent[d, m, p], *comment{id: m, content: messageContent}
+    latest[p, max(d)] := latestPost[p, d]
+    latest[p, max(d)] := latestComment[p, d]
 
-?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
-    recent[messageCreationDate, messageId, personId],
-    body[messageId, messageContent],
-    *person{id: personId, firstName: personFirstName, lastName: personLastName}
+    ?[p, d] := latest[p, d]
+    :replace _latest {p: Int => d: Int}
+}
+{
+    # The 20th newest value of _latest. Pairs [d, p] keep equal dates of different Persons apart
+    all[collect(e)] := *_latest{p, d}, e = [d, p]
+    bound[t] := all[l], s = sorted(l), t = get(get(s, max(length(s) - 20, 0)), 0)
+    top[p, t] := bound[t], *_latest{p, d}, d >= t
 
-:order -messageCreationDate, messageId
+    ?[d, m, p] := top[p, t], *post_hasCreator{person: p, post: m, creationDate: d}, d < $maxDate, d >= t
+    ?[d, m, p] := top[p, t], *comment_hasCreator{person: p, comment: m, creationDate: d}, d < $maxDate, d >= t
+
+    # Spec sort order: creationDate descending, Message id ascending, limit 20
+    :order -d, m
+    :limit 20
+    :replace _recent {m: Int => d: Int, p: Int}
+}
+{
+    # Spec: the content of a Message, or the imageFile of a Post that only has an image
+    body[m, messageContent] := *_recent{m}, *post{id: m, content, imageFile},
+        messageContent = coalesce(content, imageFile)
+    body[m, messageContent] := *_recent{m}, *comment{id: m, content: messageContent}
+
+    ?[personId, personFirstName, personLastName, messageId, messageContent, messageCreationDate] :=
+        *_recent{m: messageId, d: messageCreationDate, p: personId},
+        body[messageId, messageContent],
+        *person{id: personId, firstName: personFirstName, lastName: personLastName}
+
+    :order -messageCreationDate, messageId
+}

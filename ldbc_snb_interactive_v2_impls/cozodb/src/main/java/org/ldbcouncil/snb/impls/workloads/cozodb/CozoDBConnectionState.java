@@ -17,11 +17,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 public class CozoDBConnectionState<TDbQueryStore extends QueryStore> extends BaseDbConnectionState<TDbQueryStore>
 {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final TypeReference<Map<String, Object>> JSON_OBJECT = new TypeReference<>() {};
+    private static final Pattern TEMP_RELATION = Pattern.compile("(?<![A-Za-z0-9_])_([A-Za-z][A-Za-z0-9_]*)");
+    private static final AtomicLong SCRIPT_COUNTER = new AtomicLong();
+    private static final int MAX_ATTEMPTS = 10;
 
     protected final HttpClient client;
     protected final URI queryEndpoint;
@@ -42,7 +47,7 @@ public class CozoDBConnectionState<TDbQueryStore extends QueryStore> extends Bas
 
     public List<Map<String, Object>> runQuery(String script, Map<String, Object> parameters) throws DbException {
         final Map<String, Object> payload = new HashMap<>();
-        payload.put("script", script);
+        payload.put("script", TEMP_RELATION.matcher(script).replaceAll("_$1_" + SCRIPT_COUNTER.incrementAndGet()));
         payload.put("params", parameters);
 
         final String body;
@@ -57,6 +62,23 @@ public class CozoDBConnectionState<TDbQueryStore extends QueryStore> extends Bas
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build();
 
+        Map<String, Object> json = send(request);
+        for (int attempt = 1; attempt < MAX_ATTEMPTS && isConflict(json); attempt++) {
+            json = send(request);
+        }
+
+        if (!Boolean.TRUE.equals(json.get("ok"))) {
+            throw new DbException("Query failed: " + errorText(json) + "\n" + script);
+        }
+
+        final List<Map<String, Object>> rows = toRows(json.get("headers"), json.get("rows"));
+        if(isPrintResults()) {
+            System.out.println(rows);
+        }
+        return rows;
+    }
+
+    private Map<String, Object> send(HttpRequest request) throws DbException {
         final HttpResponse<String> response;
         try {
             response = client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -67,24 +89,24 @@ public class CozoDBConnectionState<TDbQueryStore extends QueryStore> extends Bas
             throw new DbException(e);
         }
 
-        final Map<String, Object> json;
         try {
-            json = MAPPER.readValue(response.body(), JSON_OBJECT);
+            return MAPPER.readValue(response.body(), JSON_OBJECT);
         } catch (IOException e) {
             throw new DbException("CozoDB returned HTTP "+response.statusCode()+" without JSON: "+response.body(), e);
         }
+    }
 
-        if (!Boolean.TRUE.equals(json.get("ok"))) {
-            final Object display = json.get("display");
-            throw new DbException("Query failed (HTTP "+response.statusCode()+"): "
-            + (display != null ? display : json.get("message"))+ "\n"+script);
-        }
+    private static String errorText(Map<String, Object> json) {
+        final Object display = json.get("display");
+        return String.valueOf(display != null ? display : json.get("message"));
+    }
 
-        final List<Map<String, Object>> rows = toRows(json.get("headers"), json.get("rows"));
-        if(isPrintResults()) {
-            System.out.println(rows);
+    private static boolean isConflict(Map<String, Object> json) {
+        if (Boolean.TRUE.equals(json.get("ok"))) {
+            return false;
         }
-        return rows;
+        final String error = errorText(json);
+        return error.contains("rocksdb::kBusy") || error.contains("rocksdb::kTimedOut");
     }
 
     @SuppressWarnings("unchecked")

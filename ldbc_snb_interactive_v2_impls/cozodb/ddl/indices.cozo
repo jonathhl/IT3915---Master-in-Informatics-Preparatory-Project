@@ -13,9 +13,12 @@
 {::index create tagclass_isSubclassOf:parent {parent}}
 {::index create tag_hasType:tagclass {tagclass}}
 {::index create person_likes:message {message}}
-{::index create forum_hasMember:person {person}}
+# creationDate is included so that "forums a person joined after a date" (IC5) is a range read on the index
+{::index create forum_hasMember:person {person, creationDate}}
 {::index create forum_hasModerator:person {person}}
 {::index create forum_containerOf:forum {forum}}
 {::index create post_hasCreator:person {person, creationDate}}
 {::index create comment_hasCreator:person {person, creationDate}}
 {::index create comment_replyOf:parent {parent}}
+# Messages by tag (IC6, IC12)
+{::index create message_hasTag:tag {tag}}

@@ -2,21 +2,123 @@
 #
 # :params { person1Id: 14, person2Id: 27 }
 #
-# :disable_magic_rewrite keeps Cozo from turning the
-# creator and friend rules back into per-row lookups
-start[p] <- [[$person1Id]]
-goal[p] <- [[$person2Id]]
-hop[s, g, route] <~ ShortestPathBFS(*knows[], start[], goal[])
-connected[x] := hop[s, g, route], !is_null(route), x = 1
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port, kept in interactive-complex-14-legacy.cozo, built the weighted interaction
+# graph of the whole database on every call. This version computes edge weights only for the
+# persons the search actually reaches.
+#
+# Interaction subgraph: an edge for every knows edge (a, b) with numInteractions > 0, where
+# numInteractions = replies of a to messages of b + replies of b to messages of a (one hop,
+# direct replyOf only), and weight = max(round(40 - sqrt(numInteractions)), 1).
+#
+# Algorithm: bidirectional Dijkstra with buckets (Dial's algorithm). Weights are integers >= 1,
+# so all unsettled persons with the smallest tentative distance on one side are final and are
+# expanded together in one step. Each step expands the side whose current bucket is smaller.
+# The search stops when
+#   - one side has nothing left to expand (if a path exists, its cost is already known), or
+#   - bucketForward + bucketBackward + 1 >= mu, where mu is the best path found so far (the
+#     smallest distForward(p) + distBackward(p) over persons labelled from both sides).
+#     A path that is not yet counted in mu passes through a person p that is unsettled on both
+#     sides, so its cost is at least bucketForward + bucketBackward. If p had exactly these two
+#     distances, p would already be labelled from both sides and counted in mu, so with
+#     integer weights the cost is at least bucketForward + bucketBackward + 1. Stopping one
+#     step earlier than the textbook rule (bucketForward + bucketBackward >= mu) skips the
+#     last bucket, which is usually the largest one.
+# The path is rebuilt from the parent pointers of both sides at the meeting person.
+#
+# Distances are stored as Float because round() and sqrt() return floats. They are small
+# whole numbers, so they are exact, and the Java connector reads pathWeight as a long.
+#
+# Ephemeral relations (prefix _) only live for the duration of this script:
+#   _dist{s, p => d, par}  tentative distance and parent of person p on side s
+#                          (s = 0 searches from person1, s = 1 from person2; par = -1 at the start)
+#   _done{s, p}            persons already expanded on side s
+#   _step{s => k}          side and bucket distance expanded in the current iteration
+#                          (empty when the search is finished)
 
-creator[m, p] := connected[x], *post_hasCreator{post: m, person: p}
-creator[m, p] := connected[x], *comment_hasCreator{comment: m, person: p}
-friend[a, b] := connected[x], *knows{person1: a, person2: b}
-reply[a, b, r] := connected[x], *comment_replyOf{comment: r, parent: m}, creator[r, a], creator[m, b], friend[a, b]
-interaction[x, y, r] := reply[x, y, r]
-interaction[x, y, r] := reply[y, x, r]
-total[x, y, count(r)] := interaction[x, y, r]
-weighted[a, b, w] := total[a, b, n], w = max(round(40 - sqrt(n)), 1)
-path[s, g, cost, route] <~ ShortestPathDijkstra(weighted[], start[], goal[])
-?[personIdsInPath, pathWeight] := path[s, g, pathWeight, personIdsInPath], is_finite(pathWeight)
-:disable_magic_rewrite true
+{:create _dist {s: Int, p: Int => d: Float, par: Int}}
+{:create _done {s: Int, p: Int}}
+
+{
+    ?[s, p, d, par] <- [[0, $person1Id, 0.0, -1], [1, $person2Id, 0.0, -1]]
+    :put _dist {s, p => d, par}
+}
+
+%loop
+    # Pick the next side and bucket to expand, or nothing if the search is finished
+    {
+        open[s, p, d] := *_dist{s, p, d}, not *_done{s, p}
+        bucket[s, min(d)] := open[s, _, d]
+        size[s, count(p)] := bucket[s, d], open[s, p, d]
+        total[p, c] := *_dist{s: 0, p, d: a}, *_dist{s: 1, p, d: b}, c = a + b
+        mu[x, min(c)] := total[_, c], x = 0
+        found[x] := mu[x, _]
+        live[x] := bucket[0, a], bucket[1, b], not found[0], x = 0
+        live[x] := bucket[0, a], bucket[1, b], mu[0, m], a + b + 1 < m, x = 0
+        ?[s, k] := live[_], size[0, nf], size[1, nb], nf <= nb, s = 0, bucket[s, k]
+        ?[s, k] := live[_], size[0, nf], size[1, nb], nf > nb, s = 1, bucket[s, k]
+        :replace _step {s: Int => k: Float}
+    }
+    %if_not { ?[x] := *_step{s}, x = true }
+    %then %break
+    %end
+
+    # Expand the persons in the bucket: compute numInteractions with each of their friends
+    # through the indexes on hasCreator(person) and replyOf(parent), then relax the edges
+    {
+        front[u] := *_step{s, k}, *_dist{s, p: u, d: k}, not *_done{s, p: u}
+
+        # Comments written by u and the message each of them replies to. Both are looked up
+        # once and shared by the rules below
+        written[u, c] := front[u], *comment_hasCreator{comment: c, person: u}
+        parent[u, c, m] := written[u, c], *comment_replyOf{comment: c, parent: m}
+
+        # Comments written by u that reply directly to a post or comment written by v
+        reply[u, v, c] := parent[u, c, m], *post_hasCreator{post: m, person: v}
+        reply[u, v, c] := parent[u, c, m], *comment_hasCreator{comment: m, person: v}
+        # Comments written by v that reply directly to a post or comment written by u
+        reply[u, v, c] := front[u], *post_hasCreator{post: m, person: u},
+            *comment_replyOf{parent: m, comment: c}, *comment_hasCreator{comment: c, person: v}
+        reply[u, v, c] := written[u, m],
+            *comment_replyOf{parent: m, comment: c}, *comment_hasCreator{comment: c, person: v}
+
+        # Only friends are connected in the interaction subgraph
+        interactions[u, v, count(c)] := reply[u, v, c], *knows{person1: u, person2: v}
+
+        candidate[v, nd, u] := interactions[u, v, n], *_step{s, k}, not *_done{s, p: v},
+            w = max(round(40 - sqrt(n)), 1), nd = k + w
+        best[v, min(nd)] := candidate[v, nd, _]
+        # Smallest parent id on ties, so the result does not depend on evaluation order
+        bestParent[v, nd, min(u)] := best[v, nd], candidate[v, nd, u]
+
+        ?[s, p, d, par] := bestParent[p, d, par], *_step{s}, not *_dist{s, p}
+        ?[s, p, d, par] := bestParent[p, d, par], *_step{s}, *_dist{s, p, d: old}, d < old
+        :put _dist {s, p => d, par}
+    }
+
+    # Mark the bucket as expanded. Relaxing only adds distances > k, so this is the same
+    # set of persons as front above
+    {
+        ?[s, p] := *_step{s, k}, *_dist{s, p, d: k}, not *_done{s, p}
+        :put _done {s, p}
+    }
+%end
+
+# Cheapest path through the best meeting person m: person1 ... m from the forward parents,
+# then the persons after m up to person2 from the backward parents. No row if no path exists.
+# The result of the last query is the result of the script (Cozo 0.7.6 cannot parse
+# "%return { query }")
+{
+    total[p, c] := *_dist{s: 0, p, d: a}, *_dist{s: 1, p, d: b}, c = a + b
+    mu[x, min(c)] := total[_, c], x = 0
+    meet[x, min(p)] := mu[x, c], total[p, c]
+
+    forward[p, path] := meet[0, p], path = [p]
+    forward[q, path] := forward[p, rest], *_dist{s: 0, p, par: q}, q != -1, path = concat([q], rest)
+    backward[p, path] := meet[0, p], path = []
+    backward[q, path] := backward[p, rest], *_dist{s: 1, p, par: q}, q != -1, path = concat(rest, [q])
+
+    ?[personIdsInPath, pathWeight] := mu[0, pathWeight],
+        forward[q1, f], q1 == $person1Id, backward[q2, b], q2 == $person2Id,
+        personIdsInPath = concat(f, b)
+}

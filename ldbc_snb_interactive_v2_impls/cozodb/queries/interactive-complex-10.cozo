@@ -1,10 +1,26 @@
 # IC10. Friend recommendation
 #
 # :params { personId: 4398046511333, month: 5 }
+#
+# Written from the LDBC SNB Interactive v2 specification rather than ported from the Cypher query.
+# The previous port is in the git history of this file.
+#
+# Spec: for the start Person, find the friends of friends (excluding the start Person and
+# their friends) who were born on or after the 21st of $month and before the 22nd of the
+# following month (in any year). For each of them, commonInterestScore = common - uncommon,
+# where common is the number of their Posts that have at least one Tag the start Person is
+# interested in, and uncommon is the number of their other Posts. Return the top 10, sorted
+# by commonInterestScore descending, then Person id ascending.
+#
+# The previous version looked up the Tags of every Post of every candidate. This version reads
+# the Posts of the candidates from the hasCreator index once, and finds the common Posts from
+# the other side: the Messages that have one of the start Person's interests (index
+# message_hasTag:tag), kept if they are one of those Posts.
 
 hop1[f] := *knows{person1: $personId, person2: f}
 fof[f] := hop1[x], *knows{person1: x, person2: f}, f != $personId, not hop1[f]
 
+# birthday is stored as epoch milliseconds: take month and day from its UTC timestamp
 cand[f] := fof[f], *person{id: f, birthday},
     timestamp = format_timestamp(birthday / 1000),
     month = to_int(slice_string(timestamp, 5, 7)),
@@ -12,18 +28,20 @@ cand[f] := fof[f], *person{id: f, birthday},
     nextMonth = ($month % 12) + 1,
     (month == $month && day >= 21) || (month == nextMonth && day < 22)
 
-post[f, p] := cand[f], *post_hasCreator{person: f, post: p}
-interest[t] := *person_hasInterest{person: $personId, tag: t}
-commonPost[f, p] := post[f, p], *message_hasTag{message: p, tag: t}, interest[t]
+# All Posts of each candidate. Candidates without Posts have no row here
+candPost[p, f] := cand[f], *post_hasCreator{person: f, post: p}
+postTotal[f, count(p)] := candPost[p, f]
 
-hasPost[f] := post[f, p]
-hasCommonPost[f] := commonPost[f, p]
-postTotal[f, count(p)] := post[f, p]
+# Posts of a candidate with at least one of the start Person's interests: the Messages with
+# such a Tag that are in candPost
+interest[t] := *person_hasInterest{person: $personId, tag: t}
+commonPost[f, p] := interest[t], *message_hasTag{tag: t, message: p}, candPost[p, f]
 commonTotal[f, count(p)] := commonPost[f, p]
+
 posts[f, n] := postTotal[f, n]
-posts[f, n] := cand[f], not hasPost[f], n = 0
+posts[f, n] := cand[f], not postTotal[f, _], n = 0
 commonPosts[f, n] := commonTotal[f, n]
-commonPosts[f, n] := cand[f], not hasCommonPost[f], n = 0
+commonPosts[f, n] := cand[f], not commonTotal[f, _], n = 0
 
 ?[personId, personFirstName, personLastName, commonInterestScore, personGender, personCityName] :=
     posts[personId, postCount], commonPosts[personId, commonPostCount],
@@ -32,5 +50,6 @@ commonPosts[f, n] := cand[f], not hasCommonPost[f], n = 0
     *person_isLocatedIn{person: personId, city},
     *place{id: city, name: personCityName}
 
+# Spec sort order: commonInterestScore descending, Person id ascending, limit 10
 :order -commonInterestScore, personId
 :limit 10

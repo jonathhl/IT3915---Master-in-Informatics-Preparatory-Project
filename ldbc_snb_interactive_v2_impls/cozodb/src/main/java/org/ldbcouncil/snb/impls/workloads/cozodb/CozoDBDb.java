@@ -576,7 +576,7 @@ public class CozoDBDb extends BaseDb<CozoDBQueryStore>
             }
             else
             {
-                return null;
+                return new LdbcShortQuery1PersonProfileResult( "", "", -1, "", "", -1, "", -1 );
             }
         }
     }
@@ -653,7 +653,7 @@ public class CozoDBDb extends BaseDb<CozoDBQueryStore>
             }
             else
             {
-                return null;
+                return new LdbcShortQuery4MessageContentResult( "", -1 );
             }
         }
     }
@@ -682,7 +682,7 @@ public class CozoDBDb extends BaseDb<CozoDBQueryStore>
             }
             else
             {
-                return null;
+                return new LdbcShortQuery5MessageCreatorResult( -1, "", "" );
             }
         }
     }
@@ -713,7 +713,7 @@ public class CozoDBDb extends BaseDb<CozoDBQueryStore>
             }
             else
             {
-                return null;
+                return new LdbcShortQuery6MessageForumResult( -1, "", -1, "", "" );
             }
         }
     }
